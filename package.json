@@ -1,0 +1,13 @@
+{
+  "name": "driver-fatigue-alert-tech",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Driver Fatigue Alert Tech – aplikasi web real-time (Vercel + Neon)",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

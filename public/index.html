@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FF0000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2 23 21H1Z%22 fill=%22%23FF0000%22/%3E%3Cpath d=%22M12 9v5M12 17v.5%22 stroke=%22%23fff%22 stroke-width=%222.5%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+<title>Driver Fatigue Alert Tech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   1. DASAR & VARIABEL
+   ===================================================================== */
+:root{
+  --merah:#FF0000; --merah-tua:#B00000;
+  --biru:#0A84E8; --hijau:#1B6B32; --hijau-badge:#1E7F3B; --hitam:#000;
+  --abu:#6B6B6B; --abu-muda:#EDEDED; --garis:#000;
+  --radius:12px;
+  --tab-warna:var(--merah);
+  --font-judul:"Archivo Black", "Arial Black", sans-serif;
+  --font-isi:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{
+  font-family:var(--font-isi); color:#111; background:#E9E7E2;
+  min-height:100vh; display:flex; align-items:flex-start; justify-content:center;
+  gap:32px; padding:28px 20px; flex-wrap:wrap;
+}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #FFB800; outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* =====================================================================
+   2. BINGKAI PONSEL
+   ===================================================================== */
+.phone{
+  width:390px; max-width:100%; height:800px; flex:0 0 auto;
+  background:#111; border-radius:48px; padding:12px;
+  box-shadow:0 30px 60px rgba(0,0,0,.25), inset 0 0 0 2px #333;
+  position:relative;
+}
+.screen-wrap{
+  position:relative; width:100%; height:100%; background:#fff;
+  border-radius:38px; overflow:hidden; display:flex; flex-direction:column;
+}
+.statusbar{
+  height:34px; flex:0 0 auto; background:var(--tab-warna); color:#fff;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:6px 26px 0; font-size:13px; font-weight:700; transition:background .35s;
+}
+.statusbar .notch{width:92px;height:22px;background:#111;border-radius:14px;margin-top:-4px}
+.screens{position:relative; flex:1 1 auto; overflow:hidden}
+.screen{
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  opacity:0; visibility:hidden; transform:translateX(14px);
+  transition:opacity .28s ease, transform .28s ease, visibility 0s linear .28s;
+}
+.screen.active{opacity:1; visibility:visible; transform:none; transition:opacity .28s ease, transform .28s ease}
+.app-header{flex:0 0 auto; color:#fff; padding:10px 20px 16px}
+.app-header .brand{font-size:11px; font-weight:800; letter-spacing:.06em}
+.app-header h1{font-family:var(--font-judul); font-weight:400; font-size:22px; line-height:1.1; margin:4px 0 0; text-transform:uppercase}
+.content{flex:1 1 auto; overflow-y:auto; padding:16px 16px 24px; display:flex; flex-direction:column; gap:14px; scroll-behavior:smooth}
+.content::-webkit-scrollbar{width:4px}
+.content::-webkit-scrollbar-thumb{background:#ccc;border-radius:4px}
+
+/* Navigasi bawah */
+.bottom-nav{
+  flex:0 0 auto; display:grid; grid-template-columns:repeat(4,1fr);
+  border-top:1px solid #000; background:#fff; padding:4px 6px 14px;
+}
+.nav-btn{
+  min-height:56px; border:0; background:none; color:#555; border-radius:12px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  font-size:10.5px; font-weight:800; letter-spacing:.03em; text-transform:uppercase;
+  transition:color .2s, background .2s; position:relative;
+}
+.nav-btn svg{width:24px;height:24px}
+.nav-btn[aria-selected="true"]{color:var(--c)}
+.nav-btn[aria-selected="true"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:3px;background:var(--c)}
+.nav-btn .dot{position:absolute; top:8px; right:24%; width:9px; height:9px; border-radius:50%; background:var(--merah); display:none; box-shadow:0 0 0 2px #fff}
+.nav-btn.has-alert .dot{display:block}
+
+/* =====================================================================
+   3. KOMPONEN UMUM (kartu, badge, tombol)
+   ===================================================================== */
+.card{border:1.5px solid var(--garis); border-radius:var(--radius); padding:14px; background:#fff}
+.card-title{font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; margin:0 0 10px}
+.row{display:flex; align-items:center; justify-content:space-between; gap:10px}
+.muted{color:var(--abu); font-size:12px; font-weight:600}
+.up{text-transform:uppercase; font-weight:800}
+.badge{
+  display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:6px;
+  font-size:10px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; white-space:nowrap; color:#fff;
+}
+.badge.hijau{background:var(--hijau-badge)}
+.badge.merah{background:#D40000}
+.badge.kuning{background:#FFE9A8; color:#5A4300; border:1px solid #C9A227}
+.badge.abu{background:#E3E3E3; color:#333}
+.btn{
+  min-height:52px; width:100%; border-radius:var(--radius); border:2px solid transparent;
+  font-weight:800; font-size:15px; letter-spacing:.03em; text-transform:uppercase;
+  display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 16px;
+  transition:transform .1s, filter .2s, background .2s;
+}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{cursor:not-allowed; opacity:.45}
+.btn-merah{background:var(--merah); color:#fff}
+.btn-merah:hover:not([disabled]){filter:brightness(.92)}
+.btn-outline-merah{background:#fff; color:#D40000; border-color:var(--merah)}
+.btn-biru{background:var(--biru); color:#fff; min-height:64px; font-size:19px; font-family:var(--font-judul); font-weight:400}
+.btn-hitam{background:#000; color:#fff}
+.btn-hijau{background:var(--hijau); color:#fff}
+.btn-abu{background:#fff; color:#111; border-color:#000}
+a.btn{text-decoration:none}
+.net-bar{position:absolute;left:0;right:0;top:34px;z-index:95;background:#111;color:#fff;font-size:12px;font-weight:700;text-align:center;padding:8px 10px}
+.loc a,.sos-item a:not(.btn){color:#0062B8;font-weight:700}
+.adm-sync{font-size:11px;font-weight:700;color:#666;text-align:right}
+.toast{
+  position:absolute; left:50%; bottom:96px; transform:translate(-50%,20px); opacity:0;
+  background:#111; color:#fff; padding:12px 16px; border-radius:12px; font-size:13px; font-weight:700;
+  max-width:86%; text-align:center; transition:all .3s; pointer-events:none; z-index:60;
+}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+
+/* =====================================================================
+   4. LAYAR PERINGATAN
+   ===================================================================== */
+@keyframes putar{to{transform:rotate(360deg)}}
+.hero{text-align:center; padding:6px 4px 0}
+.hero svg{width:112px;height:100px;display:block;margin:0 auto 8px}
+.hero h2{font-family:var(--font-judul); font-weight:400; font-size:21px; line-height:1.15; margin:0 0 8px; text-transform:uppercase}
+.hero p{margin:0; font-size:12.5px; font-weight:600; color:#333; text-transform:uppercase; line-height:1.45}
+.normal-card{text-align:center}
+.normal-card .check{width:64px;height:64px;border-radius:50%;background:#1E7F3B;display:grid;place-items:center;margin:4px auto 8px}
+.normal-card h2{font-family:var(--font-judul);font-weight:400;font-size:22px;margin:0 0 2px;color:#1E7F3B}
+.timer{font-family:var(--font-judul); font-size:40px; letter-spacing:.02em; margin:6px 0 2px; font-variant-numeric:tabular-nums}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.stat{border:1px solid #000;border-radius:10px;padding:8px 10px;text-align:left}
+.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.meter-label{font-family:var(--font-judul); font-size:20px; margin-bottom:8px}
+.meter{height:14px; border:1.5px solid #000; border-radius:8px; overflow:hidden; background:#fff}
+.meter i{display:block; height:100%; width:0; background:linear-gradient(90deg,#FFC2C2,#FF4D4D 50%,#FF0000 75%,#8B0000); transition:width .5s}
+.ra-mini .nama{font-family:var(--font-judul);font-size:18px}
+.normal-card .check.idle{background:#000}
+.normal-card .check.rest{background:var(--biru)}
+.normal-card h2.idle{color:#000}.normal-card h2.rest{color:#0062B8}
+.rest-card{border-color:var(--biru)}
+.rest-bar{height:12px;border:1.5px solid #000;border-radius:8px;overflow:hidden;margin-top:8px}
+.rest-bar i{display:block;height:100%;width:0;background:var(--biru);transition:width .4s}
+.rest-card.sah .rest-bar i{background:var(--hijau-badge)}
+.btn-drive{min-height:60px;font-size:17px;font-family:var(--font-judul);font-weight:400;letter-spacing:.04em}
+.btn-drive svg{width:22px;height:22px;flex:0 0 auto}
+.snooze-note{font-size:12px;font-weight:700;text-align:center;color:#555}
+
+/* =====================================================================
+   5. LAYAR REST AREA
+   ===================================================================== */
+.map-box{margin:-16px -16px 0; height:250px; flex:0 0 auto; background:#DCEBFA; border-bottom:1.5px solid #000; position:relative}
+.map-box > svg{width:100%;height:100%;display:block}
+.map-legend{position:absolute; right:10px; bottom:10px; background:#fff; border:1px solid #000; border-radius:8px; font-size:10.5px; font-weight:700; padding:5px 8px; display:flex; gap:10px}
+.map-legend span{display:flex;align-items:center;gap:4px}
+.pulse{animation:denyut 1.6s ease-out infinite; transform-origin:center; transform-box:fill-box}
+@keyframes denyut{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.2);opacity:0}}
+.ra-card{width:100%; text-align:left; background:#fff; border:1.5px solid #000; border-radius:var(--radius); padding:14px; min-height:44px; transition:box-shadow .2s, border-color .2s}
+.ra-card:hover{box-shadow:0 2px 0 #000}
+.ra-card[aria-pressed="true"]{border-color:var(--biru); box-shadow:0 0 0 3px var(--biru)}
+.ra-card .nama{font-family:var(--font-judul); font-size:18px}
+.ra-card .sel{font-size:10.5px;font-weight:800;color:var(--biru);text-transform:uppercase;margin-top:6px;display:none}
+.ra-card[aria-pressed="true"] .sel{display:block}
+.fac-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.fac-list li{display:flex;align-items:center;justify-content:space-between;border:1px solid #000;border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px}
+.ok{color:#1E7F3B;font-weight:800}.no{color:#D40000;font-weight:800}
+
+/* =====================================================================
+   6. LAYAR ECO ROUTE
+   ===================================================================== */
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #000;border-radius:var(--radius);overflow:hidden}
+.seg button{min-height:46px;border:0;background:#fff;font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:#333}
+.seg button+button{border-left:1.5px solid #000}
+.seg button[aria-checked="true"]{background:var(--hijau);color:#fff}
+.alt-card{border-width:2px}
+.alt-card .t{font-size:12px;font-weight:800;text-transform:uppercase;color:var(--hijau)}
+.alt-card .d{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--hijau);margin-top:6px;line-height:1.4}
+.alt-card.fast .t,.alt-card.fast .d{color:#000}
+.rt{display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px 6px;border-radius:8px;font-weight:800;font-size:13px;text-transform:uppercase}
+.rt.pilih{background:#EAF5EC}
+.rt.eco{color:var(--hijau)}
+.kml{font-family:var(--font-judul);font-size:24px;font-variant-numeric:tabular-nums}
+.bar-hijau{height:12px;border:1.5px solid #000;border-radius:8px;overflow:hidden;margin-top:8px}
+.bar-hijau i{display:block;height:100%;background:var(--hijau-badge);transition:width .8s, background .3s}
+.tip-text{font-size:12.5px;font-weight:700;text-transform:uppercase;line-height:1.45;min-height:54px;transition:opacity .3s}
+.tip-dots{display:flex;gap:5px;margin-top:8px}
+.tip-dots i{width:7px;height:7px;border-radius:50%;background:#ccc}
+.tip-dots i.on{background:var(--hijau)}
+
+/* =====================================================================
+   7. LAYAR SOS
+   ===================================================================== */
+.sos-wrap{display:grid;place-items:center;padding:4px 0 2px}
+.sos-holder{position:relative;width:236px;height:236px}
+.sos-holder svg.ring{position:absolute;inset:0;transform:rotate(-90deg);pointer-events:none}
+.sos-btn{
+  position:absolute; inset:14px; border-radius:50%; border:0; background:var(--merah); color:#fff;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; touch-action:none;
+  user-select:none; -webkit-user-select:none; box-shadow:0 8px 0 #A00000; transition:transform .15s, box-shadow .15s;
+}
+.sos-btn.holding{transform:scale(.96); box-shadow:0 3px 0 #A00000}
+.sos-btn .big{font-family:var(--font-judul);font-size:58px;line-height:1}
+.sos-btn .small{font-size:12px;font-weight:800;text-transform:uppercase;margin-top:6px;letter-spacing:.03em}
+.sos-btn .hold{font-size:10.5px;font-weight:700;opacity:.9;margin-top:4px}
+.svc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.svc button{min-height:72px;border:1.5px solid #000;border-radius:var(--radius);background:#fff;font-weight:800;font-size:13px;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.svc button svg{width:22px;height:22px}
+.svc button:hover{background:#F4F4F4}
+.mt{display:flex;justify-content:space-between;font-weight:800;font-size:13px;text-transform:uppercase;padding:5px 0}
+.c-biru{color:#0062B8}.c-hijau{color:#1E7F3B}.c-merah{color:#D40000}
+
+/* =====================================================================
+   8. MODAL / BOTTOM SHEET
+   ===================================================================== */
+.sheet-back{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:70;display:none;align-items:flex-end}
+.sheet-back.show{display:flex}
+.sheet{
+  width:100%; max-height:88%; overflow-y:auto; background:#fff; border-radius:22px 22px 0 0;
+  border-top:2px solid #000; padding:10px 18px 22px; animation:naik .25s ease;
+}
+@keyframes naik{from{transform:translateY(40px);opacity:.4}}
+.sheet .grip{width:44px;height:5px;border-radius:3px;background:#ccc;margin:0 auto 10px}
+.sheet h3{font-family:var(--font-judul);font-weight:400;font-size:20px;margin:0 0 4px;text-transform:uppercase}
+.sheet .stack{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.field label{display:block;font-size:11.5px;font-weight:800;text-transform:uppercase;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;min-height:46px;border:1.5px solid #000;border-radius:10px;padding:10px 12px;background:#fff;font-size:14px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;font-size:14px}
+.chk input{width:20px;height:20px;accent-color:#000}
+.loc{background:#F4F4F4;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;line-height:1.5}
+.status-line{display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px;padding:10px 12px;border-radius:10px;background:#FFF0F0;color:#B00000}
+.status-line.ok{background:#EAF5EC;color:#1E7F3B}
+.status-line .spin{width:18px;height:18px;border-radius:50%;border:3px solid #F5B5B5;border-top-color:#D40000;animation:putar .9s linear infinite;flex:0 0 auto}
+
+/* =====================================================================
+   8b. LOGIN, AKUN & MODE ADMIN
+   ===================================================================== */
+.app-header{position:relative}
+.app-header h1{padding-right:52px}
+.acct{position:absolute;top:8px;right:12px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:rgba(0,0,0,.2);color:#fff;font-weight:800;font-size:13px;letter-spacing:.02em}
+.acct:hover{background:rgba(0,0,0,.35)}
+.login{position:absolute;inset:0;z-index:90;background:#fff;display:flex;flex-direction:column;overflow-y:auto}
+.login-top{background:var(--merah);color:#fff;padding:22px 24px 28px}
+.login-top .brand{font-size:11px;font-weight:800;letter-spacing:.06em}
+.login-top h1{font-family:var(--font-judul);font-weight:400;font-size:34px;line-height:1.05;margin:10px 0 6px}
+.login-top p{margin:0;font-weight:600;font-size:13px;opacity:.95}
+.login form{padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:84px}
+.pw-wrap button{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:38px;padding:0 10px;border:0;background:none;font-weight:800;font-size:12px;text-transform:uppercase}
+.login-err{min-height:20px;color:#C00000;font-weight:700;font-size:13px}
+.demo{margin:0 22px 22px;border:1.5px dashed #999;border-radius:var(--radius);padding:12px}
+.demo-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.demo-list button{min-height:44px;border:1.5px solid #000;border-radius:10px;background:#fff;text-align:left;padding:6px 12px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.demo-list button span{font-weight:600;color:#555;font-size:12px}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat3 div{border:1.5px solid #000;border-radius:10px;padding:8px 10px}
+.stat3 b{display:block;font-family:var(--font-judul);font-size:24px;font-weight:400;line-height:1.1}
+.stat3 span{font-size:10.5px;font-weight:800;text-transform:uppercase;color:#444}
+.stat3 .merah{background:#FFF0F0;border-color:#D40000}
+.drv{border:1.5px solid #000;border-radius:var(--radius);padding:12px 14px;background:#fff}
+.drv.off{opacity:.6}
+.drv .nama{font-weight:800;font-size:15px}
+.drv .meta{font-size:12px;color:#555;font-weight:600;margin-top:2px}
+.drv .now{font-size:12.5px;font-weight:700;margin-top:8px;padding-top:8px;border-top:1px solid #e3e3e3}
+.drv .acts{display:flex;gap:8px;margin-top:10px}
+.drv .acts button{flex:1;min-height:44px;border:1.5px solid #000;border-radius:10px;background:#fff;font-weight:800;font-size:12px;text-transform:uppercase}
+.drv .acts button.dark{background:#000;color:#fff}
+.lg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lg-list li{border:1px solid #ddd;border-left:4px solid #999;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4}
+.lg-list li.k-al{border-left-color:#D40000;background:#FFF5F5}
+.lg-list li.k-ok{border-left-color:#1E7F3B;background:#F3FAF4}
+.lg-list li.k-sos{border-left-color:#000;background:#FFE9E9;font-weight:700}
+.lg-list .when{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:700;color:#666;margin-bottom:2px}
+.empty{text-align:center;color:#666;font-weight:600;font-size:13px;padding:24px 10px;border:1.5px dashed #bbb;border-radius:var(--radius)}
+.sos-sum{border:2px solid #000;border-radius:var(--radius);padding:16px;display:flex;align-items:center;gap:14px}
+.sos-sum .ico{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;font-family:var(--font-judul);color:#fff;font-size:15px}
+.sos-sum.on{background:#FFF0F0;border-color:#D40000}
+.sos-sum.on .ico{background:#D40000;animation:kedipSos 1s infinite}
+.sos-sum.off .ico{background:#1E7F3B}
+@keyframes kedipSos{50%{box-shadow:0 0 0 8px rgba(212,0,0,.25)}}
+.sos-sum b{font-family:var(--font-judul);font-weight:400;font-size:20px;display:block;line-height:1.1}
+.sos-item{border:2px solid #000;border-radius:var(--radius);padding:12px 14px}
+.sos-item.baru{border-color:#D40000;box-shadow:0 0 0 3px rgba(212,0,0,.18)}
+.sos-item .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.sos-item .acts .btn{min-height:44px;font-size:12.5px;flex:1 1 30%;padding:8px}
+.badge.biru{background:#0062B8}
+.badge.hitam{background:#000}
+
+
+body{align-items:center}
+/* Di HP: tampil layar penuh seperti aplikasi asli (tanpa bingkai ponsel) */
+@media (max-width:520px){
+  .net-bar{top:0}
+  body{padding:0;display:block;background:#fff}
+  .phone{width:100%;height:100vh;height:100dvh;border-radius:0;padding:0;box-shadow:none;background:#fff}
+  .screen-wrap{border-radius:0}
+  .statusbar{display:none}
+  .bottom-nav{padding-bottom:max(8px, env(safe-area-inset-bottom))}
+  .app-header{padding-top:max(14px, env(safe-area-inset-top))}
+  .login-top{padding-top:max(22px, env(safe-area-inset-top))}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ======================================================================
+     BINGKAI PONSEL
+     ====================================================================== -->
+<div class="phone" id="phone">
+  <div class="screen-wrap">
+    <div class="statusbar" aria-hidden="true"><span id="sbTime">09:41</span><span class="notch"></span><span>5G ▮▮▮</span></div>
+
+    <div class="screens">
+      <!-- ============ LAYAR 1: PERINGATAN ============ -->
+      <section class="screen active" id="scr-peringatan" role="tabpanel" aria-labelledby="tab-peringatan" data-color="#FF0000">
+        <header class="app-header" style="background:var(--merah)">
+          <div class="brand">DRIVER FATIGUE ALERT TECH</div>
+          <h1>Peringatan Kelelahan</h1>
+        </header>
+        <div class="content" id="peringatanContent">
+          <!-- Tampilan status aman -->
+          <div class="card normal-card" id="normalView">
+            <div class="check" id="nIcon" aria-hidden="true"></div>
+            <h2 id="nJudul">KONDISI NORMAL</h2>
+            <div class="muted up">Durasi mengemudi berturut-turut</div>
+            <div class="timer" id="timerBerturut" aria-live="off">00:00:00</div>
+            <div class="stat-grid">
+              <div class="stat"><span class="muted up">Total hari ini</span><b id="nTotal">0 j 00 m</b></div>
+              <div class="stat"><span class="muted up">Status</span><b id="nStatus">Belum mulai</b></div>
+            </div>
+            <p class="muted" style="margin:10px 0 0">Batas: 4 jam berturut-turut · 8 jam per hari</p>
+            <p class="snooze-note" id="snoozeNote" hidden></p>
+          </div>
+
+          <!-- Tampilan peringatan aktif -->
+          <div class="hero" id="alertView" hidden>
+            <svg viewBox="0 0 120 106" aria-hidden="true"><path d="M60 6 L114 100 H6 Z" fill="#FF0000" stroke="#FF0000" stroke-width="8" stroke-linejoin="round"/><rect x="54" y="34" width="12" height="38" rx="5" fill="#fff"/><circle cx="60" cy="85" r="7" fill="#fff"/></svg>
+            <h2 id="alertTitle">ANDA SUDAH MENGEMUDI 4 JAM BERTURUT-TURUT</h2>
+            <p id="alertSub">Disarankan istirahat minimal 30 menit sebelum melanjutkan perjalanan.</p>
+          </div>
+
+          <div class="card rest-card" id="restCard" hidden>
+            <div class="row"><div class="card-title" style="margin:0">Istirahat</div><span class="badge abu" id="restBadge">Belum sah</span></div>
+            <div class="row" style="margin-top:8px;align-items:baseline"><span class="meter-label" style="margin:0" id="restLama">0 menit</span><span class="muted up" id="restSisa">30 menit lagi</span></div>
+            <div class="rest-bar" role="progressbar" aria-label="Progres istirahat sah" aria-valuemin="0" aria-valuemax="30" id="restBar"><i id="restFill"></i></div>
+            <p class="muted" style="margin:8px 0 0;font-size:11px">Istirahat sah minimal 30 menit (Pasal 90 ayat 3 UU 22/2009). Berhenti kurang dari 30 menit hanya menjeda hitungan.</p>
+          </div>
+
+          <button class="btn btn-drive btn-hijau" id="btnDrive" data-action="drive"></button>
+
+          <div class="card">
+            <div class="card-title">Tingkat Kelelahan</div>
+            <div class="meter-label" id="meterLabel">RENDAH</div>
+            <div class="meter" role="progressbar" aria-label="Tingkat kelelahan" aria-valuemin="0" aria-valuemax="100" id="meterBar"><i id="meterFill"></i></div>
+          </div>
+
+          <div id="alertActions" hidden style="display:flex;flex-direction:column;gap:14px">
+            <div class="card ra-mini">
+              <div class="card-title">Rest Area Terdekat</div>
+              <div class="row">
+                <div><div class="nama">REST AREA KM 72</div><div class="muted up">4,2 km · 5 menit</div></div>
+                <span class="badge hijau">Parkir tersedia</span>
+              </div>
+            </div>
+            <button class="btn btn-merah" data-action="go-rest">Arahkan ke Rest Area</button>
+            <button class="btn btn-outline-merah" id="btnSnooze" data-action="snooze">Ingatkan 10 menit lagi</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ LAYAR 2: REST AREA ============ -->
+      <section class="screen" id="scr-rest" role="tabpanel" aria-labelledby="tab-rest" data-color="#0A84E8">
+        <header class="app-header" style="background:var(--biru)">
+          <div class="brand">DRIVER FATIGUE ALERT TECH</div>
+          <h1>SmartRest Area Locator</h1>
+        </header>
+        <div class="content">
+          <div class="map-box">
+            <svg viewBox="0 0 390 250" role="img" aria-label="Peta tiruan: posisi kendaraan di jalan tol, Rest Area KM 72 dan KM 88 di depan" id="mapSvg">
+              <rect width="390" height="250" fill="#DCEBFA"/>
+              <path d="M0 40 Q 60 20 120 50 T 230 30 L 230 0 L 0 0Z" fill="#CFE6C8"/>
+              <path d="M260 250 Q 300 190 390 200 L 390 250Z" fill="#CFE6C8"/>
+              <path d="M0 150 Q 40 130 60 160 T 120 250 L 0 250Z" fill="#D7EED1"/>
+              <path d="M300 130 q30 -12 60 4 q20 14 30 8 v40 q-40 10 -90 -10z" fill="#B9D8F2"/>
+              <!-- jalan sekunder -->
+              <path d="M0 110 L 150 130 L 390 120" stroke="#fff" stroke-width="6" fill="none"/>
+              <path d="M120 0 L 160 250" stroke="#fff" stroke-width="5" fill="none"/>
+              <path d="M250 250 L 300 0" stroke="#fff" stroke-width="4" fill="none"/>
+              <!-- jalan tol -->
+              <path id="tolPath" d="M30 240 C 120 200, 140 150, 210 130 S 330 70, 380 40" stroke="#F2A900" stroke-width="16" fill="none" stroke-linecap="round"/>
+              <path d="M30 240 C 120 200, 140 150, 210 130 S 330 70, 380 40" stroke="#FFD25A" stroke-width="10" fill="none" stroke-linecap="round"/>
+              <path d="M30 240 C 120 200, 140 150, 210 130 S 330 70, 380 40" stroke="#fff" stroke-width="1.5" fill="none" stroke-dasharray="6 6"/>
+              <polyline id="routeLine" fill="none" stroke="#0A84E8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 9"/>
+              <text x="40" y="226" font-size="9" font-weight="800" fill="#7A5A00" font-family="Inter">TOL</text>
+              <!-- pin rest area -->
+              <g class="pin" id="pin72" data-ra="72" style="cursor:pointer"></g>
+              <g class="pin" id="pin88" data-ra="88" style="cursor:pointer"></g>
+              <!-- kendaraan -->
+              <g id="vehicle">
+                <circle r="10" fill="#0A84E8" class="pulse" id="vehPulse"/>
+                <circle r="9" fill="#0A84E8" stroke="#fff" stroke-width="3"/>
+                <path d="M-3.5 2.5 L0 -5 L3.5 2.5 L0 0.8Z" fill="#fff"/>
+              </g>
+            </svg>
+            <div class="map-legend" aria-hidden="true"><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#0A84E8"/></svg>Posisi Anda</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#1E7F3B"/></svg>Tersedia</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#D40000"/></svg>Penuh</span></div>
+          </div>
+          <div class="muted up" style="margin-top:2px">Rest area di depan · ketuk untuk detail</div>
+          <div id="raList" style="display:flex;flex-direction:column;gap:12px"></div>
+          <button class="btn btn-biru" id="btnNav" data-action="navigate">Arahkan ke KM 72</button>
+        </div>
+      </section>
+
+      <!-- ============ LAYAR 3: ECO ROUTE ============ -->
+      <section class="screen" id="scr-eco" role="tabpanel" aria-labelledby="tab-eco" data-color="#1B6B32">
+        <header class="app-header" style="background:var(--hijau)">
+          <div class="brand">DRIVER FATIGUE ALERT TECH</div>
+          <h1>Eco Routing Dashboard</h1>
+        </header>
+        <div class="content">
+          <div class="card alt-card" id="altCard">
+            <div class="t" id="altTitle">Rute alternatif diaktifkan</div>
+            <div class="d" id="altDesc">Perkiraan hemat 15 persen BBM dibanding rute tercepat</div>
+          </div>
+          <div class="card">
+            <div class="card-title">Perbandingan Rute</div>
+            <div class="seg" role="radiogroup" aria-label="Pilih rute">
+              <button role="radio" aria-checked="false" data-route="cepat">Rute Tercepat</button>
+              <button role="radio" aria-checked="true" data-route="eco">Rute Eco</button>
+            </div>
+            <div style="margin-top:10px">
+              <div class="rt" id="rtCepat"><span>Rute Tercepat</span><span>2 j 05 m · 9,8 L</span></div>
+              <div class="rt eco pilih" id="rtEco"><span>Rute Eco</span><span>2 j 12 m · 8,3 L</span></div>
+            </div>
+            <p class="muted up" style="margin:8px 6px 0;font-size:11px">Menghindari kemacetan dan tanjakan terjal</p>
+          </div>
+          <div class="card">
+            <div class="row"><div class="card-title" style="margin:0">Konsumsi BBM Real Time</div><span class="badge hijau" id="ecoBadge">Efisien</span></div>
+            <div class="row" style="margin-top:8px;justify-content:flex-start;gap:6px;align-items:baseline"><span class="kml" id="kml">12,4</span><span class="up" style="font-size:13px">km per liter</span></div>
+            <div class="bar-hijau" role="progressbar" aria-label="Efisiensi BBM" aria-valuemin="0" aria-valuemax="20" id="kmlBar"><i id="kmlFill" style="width:62%"></i></div>
+            <div class="row muted" style="margin-top:4px;font-size:10.5px"><span>0</span><span>Batas boros &lt; 10</span><span>20 km/L</span></div>
+          </div>
+          <div class="card">
+            <div class="card-title" style="font-family:var(--font-judul);font-size:17px;font-weight:400">Tips Eco Driving</div>
+            <div class="tip-text" id="tipText" aria-live="polite">Pertahankan kecepatan stabil 60 sampai 80 km/jam dan hindari akselerasi mendadak</div>
+            <div class="tip-dots" id="tipDots" aria-hidden="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ LAYAR 4: SOS ============ -->
+      <section class="screen" id="scr-sos" role="tabpanel" aria-labelledby="tab-sos" data-color="#000000">
+        <header class="app-header" style="background:#000">
+          <div class="brand">DRIVER FATIGUE ALERT TECH</div>
+          <h1>SOS dan Perawatan</h1>
+        </header>
+        <div class="content">
+          <div class="sos-wrap">
+            <div class="sos-holder">
+              <svg class="ring" viewBox="0 0 236 236" aria-hidden="true">
+                <circle cx="118" cy="118" r="112" fill="none" stroke="#F1F1F1" stroke-width="8"/>
+                <circle id="sosRing" cx="118" cy="118" r="112" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-dasharray="703.7" stroke-dashoffset="703.7"/>
+              </svg>
+              <button class="sos-btn" id="sosBtn" aria-label="SOS. Tekan dan tahan 2 detik untuk meminta bantuan darurat">
+                <span class="big">SOS</span>
+                <span class="small">Tekan untuk bantuan</span>
+                <span class="hold" id="sosHint">Tahan 2 detik</span>
+              </button>
+            </div>
+          </div>
+          <div class="svc">
+            <button data-action="svc" data-svc="derek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h2m4 0h6m4 0h2v-5l-3-4h-5v9"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M3 17V9l6-5 2 4"/></svg>Derek</button>
+            <button data-action="svc" data-svc="mekanik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>Mekanika</button>
+            <button data-action="svc" data-svc="helper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-2a5 5 0 0 1 10 0v2"/><path d="M16 11h6m-3-3v6"/></svg>Helper</button>
+          </div>
+          <div class="card">
+            <div class="card-title" style="font-size:13px">Pengingat Perawatan</div>
+            <div class="mt"><span>Ganti Oli Mesin</span><span class="c-biru">450 KM lagi</span></div>
+            <div class="mt"><span>Servis Berkala</span><span class="c-hijau">12 hari lagi</span></div>
+            <div class="mt"><span>Cek Kampas Rem</span><span class="c-merah">Segera</span></div>
+          </div>
+          <button class="btn btn-hitam" data-action="schedule">Jadwalkan Servis</button>
+        </div>
+      </section>
+      <!-- ============ ADMIN 1: KELOLA PENGEMUDI ============ -->
+      <section class="screen" id="scr-adm-driver" role="tabpanel" aria-labelledby="tab-adm-driver">
+        <header class="app-header" style="background:#111">
+          <div class="brand">DRIVER FATIGUE ALERT TECH · ADMIN</div>
+          <h1>Kelola Pengemudi</h1>
+        </header>
+        <div class="content">
+          <div class="adm-sync" id="admSync" aria-live="off">Memuat…</div>
+          <div class="stat3" id="admStats"></div>
+          <button class="btn btn-hitam" data-action="adm-tambah">+ Tambah akun pengemudi</button>
+          <div class="muted up">Daftar pengemudi</div>
+          <div id="admDriverList" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+      </section>
+
+      <!-- ============ ADMIN 2: LOG KEJADIAN ============ -->
+      <section class="screen" id="scr-adm-log" role="tabpanel" aria-labelledby="tab-adm-log">
+        <header class="app-header" style="background:#111">
+          <div class="brand">DRIVER FATIGUE ALERT TECH · ADMIN</div>
+          <h1>Log Kejadian Pengemudi</h1>
+        </header>
+        <div class="content">
+          <div class="field"><label for="admLogDriver">Pengemudi</label><select id="admLogDriver"></select></div>
+          <label class="chk" style="min-height:40px"><input type="checkbox" id="admLogPenting"> Hanya peringatan &amp; SOS</label>
+          <div class="row"><span class="muted up" id="admLogCount">0 kejadian</span></div>
+          <ul class="lg-list" id="admLogList"></ul>
+        </div>
+      </section>
+
+      <!-- ============ ADMIN 3: SOS DARURAT ============ -->
+      <section class="screen" id="scr-adm-sos" role="tabpanel" aria-labelledby="tab-adm-sos">
+        <header class="app-header" style="background:#C40000">
+          <div class="brand">DRIVER FATIGUE ALERT TECH · ADMIN</div>
+          <h1>SOS Darurat</h1>
+        </header>
+        <div class="content">
+          <div class="sos-sum off" id="admSosSum"></div>
+          <div class="muted up">Riwayat SOS pengemudi</div>
+          <div id="admSosList" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Navigasi bawah: pengemudi -->
+    <nav class="bottom-nav" id="navDriver" role="tablist" aria-label="Navigasi utama">
+      <button class="nav-btn" role="tab" id="tab-peringatan" aria-controls="scr-peringatan" aria-selected="true" data-tab="peringatan" style="--c:#E00000">
+        <span class="dot"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 22 20H2Z"/><path d="M12 10v4M12 17v.5" stroke-linecap="round"/></svg>Peringatan</button>
+      <button class="nav-btn" role="tab" id="tab-rest" aria-controls="scr-rest" aria-selected="false" data-tab="rest" style="--c:#0A6FC2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3" stroke-linecap="round"/></svg>Rest Area</button>
+      <button class="nav-btn" role="tab" id="tab-eco" aria-controls="scr-eco" aria-selected="false" data-tab="eco" style="--c:#1B6B32">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19 13 11"/></svg>Eco Route</button>
+      <button class="nav-btn" role="tab" id="tab-sos" aria-controls="scr-sos" aria-selected="false" data-tab="sos" style="--c:#000">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>SOS</button>
+    </nav>
+
+    <!-- Navigasi bawah: admin -->
+    <nav class="bottom-nav" id="navAdmin" role="tablist" aria-label="Navigasi admin" style="grid-template-columns:repeat(3,1fr)" hidden>
+      <button class="nav-btn" role="tab" id="tab-adm-driver" aria-controls="scr-adm-driver" aria-selected="false" data-tab="adm-driver" style="--c:#000">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1.5a6 6 0 0 1 12 0V20"/><path d="M17 8h5M19.5 5.5v5"/></svg>Pengemudi</button>
+      <button class="nav-btn" role="tab" id="tab-adm-log" aria-controls="scr-adm-log" aria-selected="false" data-tab="adm-log" style="--c:#000">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log Kejadian</button>
+      <button class="nav-btn" role="tab" id="tab-adm-sos" aria-controls="scr-adm-sos" aria-selected="false" data-tab="adm-sos" style="--c:#C40000">
+        <span class="dot"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>SOS Darurat</button>
+    </nav>
+
+    <!-- Layar login -->
+    <div class="login" id="loginView" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <div class="login-top">
+        <div class="brand">DRIVER FATIGUE ALERT TECH</div>
+        <h1 id="loginTitle">MASUK</h1>
+        <p>Masuk sebagai pengemudi atau admin armada.</p>
+      </div>
+      <form id="loginForm" novalidate>
+        <div class="field"><label for="lgUser">Nama pengguna</label><input id="lgUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+        <div class="field"><label for="lgPass">Kata sandi</label>
+          <div class="pw-wrap"><input id="lgPass" type="password" autocomplete="current-password" required><button type="button" id="lgShow" aria-label="Tampilkan kata sandi">Lihat</button></div></div>
+        <div class="login-err" id="lgErr" role="alert"></div>
+        <button class="btn btn-merah" type="submit" id="lgBtn">Masuk</button>
+      </form>
+      <p class="muted" style="margin:0 22px 22px">Akun pengemudi dibuat oleh admin armada. Lupa kata sandi? Hubungi admin.</p>
+    </div>
+
+    <!-- Modal / bottom sheet -->
+    <div class="sheet-back" id="sheetBack">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheet"></div>
+    </div>
+
+    <div class="net-bar" id="netBar" role="status" hidden>Tidak ada koneksi · data dikirim ulang otomatis</div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+
+<script>
+"use strict";
+/* =====================================================================
+   A. KONFIGURASI & DATA DUMMY
+   ===================================================================== */
+const CFG = {
+  BATAS_BERTURUT: 240,   // menit (4 jam) – Level 1
+  BATAS_HARIAN: 480,     // menit (8 jam) – Level 1
+  ISTIRAHAT_SAH: 30,     // menit, Pasal 90 ayat (3) UU No. 22 Tahun 2009
+  SNOOZE: 10             // menit tunda Level 1 (sekali)
+};
+
+const REST_AREAS = {
+  "72": {km:72, jarak:"4,2 km", waktu:"5 menit", tersedia:true,  badge:"Parkir armada 12 slot",
+         fasilitas:{Toilet:true, "Musala":true, SPBU:true, Warung:true, Bengkel:true}, catatan:"Bengkel siaga 24 jam · area parkir truk terpisah"},
+  "88": {km:88, jarak:"19 km",  waktu:"10 menit", tersedia:false, badge:"Armada penuh",
+         fasilitas:{Toilet:true, "Musala":true, SPBU:true, Warung:true, Bengkel:false}, catatan:"Parkir armada penuh sejak 30 menit terakhir"}
+};
+
+const TIPS = [
+  "Pertahankan kecepatan stabil 60 sampai 80 km/jam dan hindari akselerasi mendadak",
+  "Manfaatkan engine brake saat turunan dan lepas pedal gas lebih awal sebelum berhenti",
+  "Periksa tekanan ban setiap minggu; ban kurang angin menambah konsumsi BBM",
+  "Matikan mesin bila berhenti lebih dari 1 menit dan kurangi muatan yang tidak perlu",
+  "Gunakan gigi tertinggi yang nyaman dan pindah gigi pada putaran mesin rendah"
+];
+
+const LOKASI_TIRUAN = "Jalan Tol Trans-Jawa KM 70+300 arah timur · −6,5372, 107,7861 (lokasi tiruan)";
+
+/* =====================================================================
+   B. STATE APLIKASI
+   ===================================================================== */
+const state = {
+  // jam simulasi
+  simMin: 0, running: true, speed: 1,
+  // state fatigue (sesuai spesifikasi)
+  durasiBerturut: 0,            // menit sejak istirahat sah terakhir
+  totalHarian: 0,               // menit mengemudi hari ini
+  statusKendaraan: "berhenti",  // "bergerak" | "berhenti"
+  perjalananDimulai: false,     // true setelah pengemudi menekan "Mulai mengemudi"
+  lamaBerhenti: 0,              // menit berhenti saat ini
+  istirahatSahTercatat: false,  // reset sudah dilakukan pada pemberhentian ini?
+  sudahSnooze: false,
+  snoozeSampai: null,
+  // hasil evaluasi
+  level: 0, alasan: "", pemicuL1: null,
+  // UI
+  tab: "peringatan", ruteDipilih: "eco", raDipilih: "72", kml: 12.4, tipIdx: 0
+};
+
+/* =====================================================================
+   C. UTILITAS FORMAT
+   ===================================================================== */
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+const pad = n => String(n).padStart(2,"0");
+const fmtJM = m => { m = Math.floor(m + 1e-6); return `${Math.floor(m/60)} j ${pad(m%60)} m`; };
+const fmtM = m => { m = Math.floor(m + 1e-6); return m >= 60 ? fmtJM(m) : `${m} m`; };
+const fmtJam = m => { m = Math.floor(m + 1e-6); return `${pad(Math.floor(m/60))}:${pad(m%60)}`; };
+const fmtJamDetik = m => { const s = Math.floor(m*60 + 1e-6); return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`; };
+const koma = (n, d=1) => n.toFixed(d).replace(".", ",");
+const bergerak = () => state.statusKendaraan === "bergerak";
+
+/* =====================================================================
+   D. LOG KEJADIAN (disimpan per pengemudi, dibaca admin)
+   ===================================================================== */
+function log(teks, jenis="", keDriver=true) {
+  if (keDriver && sesi && sesi.role === "driver") catatDriver(teks, jenis);
+}
+
+/* =====================================================================
+   E. AUDIO & GETAR (Web Audio API)
+   ===================================================================== */
+let audioCtx = null;
+function audio() {
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return null; } }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+document.addEventListener("pointerdown", audio, {once:true});
+document.addEventListener("keydown", audio, {once:true});
+
+function nada(freq, mulai, durasi, tipe="sine", vol=0.25, freqAkhir=null) {
+  const ctx = audio(); if (!ctx) return;
+  const t = ctx.currentTime + mulai;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = tipe; o.frequency.setValueAtTime(freq, t);
+  if (freqAkhir) o.frequency.linearRampToValueAtTime(freqAkhir, t + durasi);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + durasi);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + durasi + 0.05);
+}
+const suaraL1 = () => { nada(880,0,.18); nada(1175,.24,.28); };
+const getar = pola => { try { if (navigator.vibrate) navigator.vibrate(pola); } catch(e){} };
+
+
+/* =====================================================================
+   F. LOGIKA SIMULASI WAKTU
+   Durasi berturut-turut & total harian hanya bertambah saat bergerak.
+   ===================================================================== */
+function langkah(dt) {
+  state.simMin += dt;
+  if (bergerak()) {
+    state.durasiBerturut += dt;
+    state.totalHarian += dt;
+  } else if (state.perjalananDimulai) {
+    state.lamaBerhenti += dt;
+    // Istirahat sah: berhenti ≥ 30 menit → durasi berturut-turut direset
+    if (state.lamaBerhenti >= CFG.ISTIRAHAT_SAH && !state.istirahatSahTercatat) {
+      state.istirahatSahTercatat = true;
+      const sebelum = state.durasiBerturut;
+      state.durasiBerturut = 0;
+      if (sebelum > 0) log(`Istirahat ${CFG.ISTIRAHAT_SAH} menit: durasi direset (sebelumnya ${fmtJM(sebelum)})`, "ok");
+    }
+  }
+  evaluasi();
+}
+
+// Tombol "Mulai mengemudi" / "Berhenti" di aplikasi
+function toggleMengemudi() {
+  if (bergerak()) {
+    setStatusKendaraan("berhenti");
+    toast("Kendaraan berhenti · hitungan istirahat dimulai");
+  } else {
+    const lanjut = state.perjalananDimulai;
+    setStatusKendaraan("bergerak");
+    toast(lanjut ? "Melanjutkan perjalanan" : "Perjalanan dimulai · selamat jalan");
+  }
+  render();
+}
+
+function setStatusKendaraan(s) {
+  if (s === state.statusKendaraan) return;
+  if (s === "berhenti") {
+    state.statusKendaraan = "berhenti";
+    state.lamaBerhenti = 0;
+    state.istirahatSahTercatat = false;
+    log("Kendaraan berhenti");
+  } else {
+    const lama = state.lamaBerhenti;
+    state.statusKendaraan = "bergerak";
+    if (!state.perjalananDimulai) {
+      state.perjalananDimulai = true;
+      log("Mulai mengemudi: perjalanan dimulai", "ok");
+    } else if (lama < CFG.ISTIRAHAT_SAH) {
+      log(`Lanjut setelah berhenti ${fmtM(lama)} (< 30 m): hitungan hanya dijeda, tidak direset`);
+    } else {
+      log(`Kendaraan bergerak lagi setelah istirahat ${fmtM(lama)}`);
+    }
+    state.lamaBerhenti = 0;
+  }
+  evaluasi();
+}
+
+/* =====================================================================
+   G. LOGIKA PERINGATAN (berbasis durasi mengemudi saja)
+   Level 1 – Pengingat istirahat: durasi berturut-turut ≥ 4 j ATAU total harian ≥ 8 j.
+   Deteksi berbasis kamera (kedipan, PERCLOS, menguap, anggukan, microsleep)
+   tidak dipakai di versi ini.
+   ===================================================================== */
+function evaluasi() {
+  const l1Dur = state.durasiBerturut >= CFG.BATAS_BERTURUT - 1e-9;
+  const l1Har = state.totalHarian >= CFG.BATAS_HARIAN - 1e-9;
+  const l1Kond = l1Dur || l1Har;
+  state.pemicuL1 = l1Dur ? "durasi" : (l1Har ? "harian" : null);
+
+  if (!l1Kond && (state.sudahSnooze || state.snoozeSampai !== null)) {
+    // episode peringatan selesai (mis. setelah istirahat sah) → jatah tunda kembali
+    state.sudahSnooze = false; state.snoozeSampai = null;
+  }
+  if (state.snoozeSampai !== null && state.simMin >= state.snoozeSampai) {
+    state.snoozeSampai = null;
+    log("Waktu tunda 10 menit habis: pengingat istirahat muncul kembali", "al");
+  }
+  const ditunda = state.snoozeSampai !== null;
+  const levelBaru = (l1Kond && !ditunda) ? 1 : 0;
+
+  // Alasan pemicu dalam satu kalimat
+  if (levelBaru === 1) {
+    state.alasan = l1Dur
+      ? `Level 1: durasi mengemudi berturut-turut ${fmtJM(state.durasiBerturut)} ≥ 4 j sejak istirahat sah terakhir.`
+      : `Level 1: total mengemudi harian ${fmtJM(state.totalHarian)} ≥ 8 j.`;
+  } else if (ditunda) {
+    state.alasan = `Pengingat istirahat sedang ditunda hingga ${fmtJam(state.snoozeSampai)} (tunda hanya bisa sekali).`;
+  } else {
+    state.alasan = `Tidak ada pemicu: durasi ${fmtJM(state.durasiBerturut)} < 4 j dan total ${fmtJM(state.totalHarian)} < 8 j.`;
+  }
+
+  if (levelBaru !== state.level) gantiLevel(state.level, levelBaru);
+}
+
+function gantiLevel(lama, baru) {
+  state.level = baru;
+  if (baru > lama) {
+    log(`Level 1 – Pengingat istirahat aktif. ${state.alasan}`, "al");
+    suaraL1();
+    // Pindah otomatis ke tab Peringatan saat alert aktif di tab lain
+    if (state.tab !== "peringatan") pindahTab("peringatan");
+    tutupSheet();
+  } else {
+    log("Peringatan selesai: kondisi kembali normal", "ok");
+  }
+  render();
+}
+
+function tunda() {
+  if (state.level !== 1 || state.sudahSnooze) return;
+  state.sudahSnooze = true;
+  state.snoozeSampai = state.simMin + CFG.SNOOZE;
+  log(`Pengingat Level 1 ditunda 10 menit (hingga ${fmtJam(state.snoozeSampai)})`);
+  toast("Pengingat ditunda 10 menit");
+  evaluasi(); render();
+}
+
+/* =====================================================================
+   H. NAVIGASI TAB, TOAST & SHEET
+   ===================================================================== */
+const WARNA_TAB = {peringatan:"#FF0000", rest:"#0A84E8", eco:"#1B6B32", sos:"#000000", "adm-driver":"#111111", "adm-log":"#111111", "adm-sos":"#C40000"};
+function pindahTab(tab) {
+  state.tab = tab;
+  $$(".nav-btn").forEach(b => { const on = b.dataset.tab === tab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  $$(".screen").forEach(s => s.classList.toggle("active", s.id === "scr-" + tab));
+  document.documentElement.style.setProperty("--tab-warna", WARNA_TAB[tab]);
+  const c = $("#scr-" + tab + " .content"); if (c) c.scrollTop = 0;
+}
+$$(".nav-btn").forEach(b => {
+  b.addEventListener("click", () => { pindahTab(b.dataset.tab); if (b.dataset.tab.startsWith("adm")) renderAdmin(); });
+  b.addEventListener("keydown", e => {
+    const tabs = $$(".nav-btn", b.closest("nav")); const i = tabs.indexOf(b);
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const n = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+      n.focus(); pindahTab(n.dataset.tab);
+    }
+  });
+});
+
+let toastT = null;
+function toast(teks) {
+  const t = $("#toast"); t.textContent = teks; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+let sheetOnClose = null, sheetFokusAsal = null;
+function bukaSheet(html, onClose) {
+  sheetFokusAsal = document.activeElement;
+  const s = $("#sheet"); s.innerHTML = `<div class="grip" aria-hidden="true"></div>` + html;
+  $("#sheetBack").classList.add("show");
+  sheetOnClose = onClose || null;
+  const f = s.querySelector("button, input, select, textarea"); if (f) f.focus();
+}
+function tutupSheet() {
+  if (!$("#sheetBack").classList.contains("show")) return;
+  $("#sheetBack").classList.remove("show");
+  const cb = sheetOnClose; sheetOnClose = null; if (cb) cb();
+  if (sheetFokusAsal && document.contains(sheetFokusAsal)) sheetFokusAsal.focus();
+}
+$("#sheetBack").addEventListener("click", e => { if (e.target.id === "sheetBack") tutupSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") tutupSheet(); });
+
+/* =====================================================================
+   I. RENDER LAYAR 1 – PERINGATAN
+   ===================================================================== */
+function renderPeringatan() {
+
+  const lv = state.level;
+  $("#normalView").hidden = lv !== 0;
+  $("#alertView").hidden = lv === 0;
+  $("#alertActions").hidden = lv === 0;
+  $("#alertActions").style.display = lv === 0 ? "none" : "flex";
+
+  // Status aman
+  $("#timerBerturut").textContent = fmtJamDetik(state.durasiBerturut);
+  $("#nTotal").textContent = fmtJM(state.totalHarian);
+  const mulai = state.perjalananDimulai, gerak = bergerak();
+  $("#nStatus").textContent = !mulai ? "Belum mulai" : gerak ? "Bergerak" : `Berhenti ${fmtM(state.lamaBerhenti)}`;
+  const mode = !mulai ? "idle" : gerak ? "ok" : "rest";
+  const nIcon = $("#nIcon");
+  if (nIcon.dataset.mode !== mode) {
+    nIcon.dataset.mode = mode;
+    nIcon.className = "check " + (mode === "ok" ? "" : mode);
+    nIcon.innerHTML = {
+      ok:   '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+      idle: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5h6.4M13.8 10.5h6.4M12 14v6.5"/></svg>',
+      rest: '<svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>'
+    }[mode];
+    const j = $("#nJudul");
+    j.textContent = {ok:"KONDISI NORMAL", idle:"SIAP BERANGKAT", rest:"SEDANG BERHENTI"}[mode];
+    j.className = mode === "ok" ? "" : mode;
+  }
+
+  // Kartu progres istirahat (tampil saat berhenti di tengah perjalanan)
+  const rc = $("#restCard");
+  rc.hidden = !mulai || gerak;
+  if (mulai && !gerak) {
+    const sah = state.lamaBerhenti >= CFG.ISTIRAHAT_SAH;
+    rc.classList.toggle("sah", sah);
+    $("#restLama").textContent = `${fmtM(state.lamaBerhenti)}`;
+    $("#restSisa").textContent = sah ? "Durasi sudah direset" : `${Math.ceil(CFG.ISTIRAHAT_SAH - state.lamaBerhenti - 1e-9)} menit lagi`;
+    const b = $("#restBadge"); b.textContent = sah ? "Istirahat sah" : "Belum sah"; b.className = "badge " + (sah ? "hijau" : "abu");
+    $("#restFill").style.width = Math.min(100, state.lamaBerhenti / CFG.ISTIRAHAT_SAH * 100) + "%";
+    $("#restBar").setAttribute("aria-valuenow", Math.floor(Math.min(30, state.lamaBerhenti)));
+  }
+
+  // Tombol mulai / berhenti mengemudi
+  const bd = $("#btnDrive"), bdMode = gerak ? "stop" : mulai ? "lanjut" : "mulai";
+  if (bd.dataset.mode !== bdMode) {
+    bd.dataset.mode = bdMode;
+    bd.className = "btn btn-drive " + (gerak ? "btn-hitam" : "btn-hijau");
+    bd.innerHTML = gerak
+      ? '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Berhenti mengemudi'
+      : `<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>${mulai ? "Lanjutkan mengemudi" : "Mulai mengemudi"}`;
+  }
+  const sn = $("#snoozeNote");
+  sn.hidden = state.snoozeSampai === null;
+  if (state.snoozeSampai !== null) sn.textContent = `Pengingat istirahat ditunda · muncul lagi dalam ${Math.max(0, Math.ceil(state.snoozeSampai - state.simMin))} menit`;
+
+  // Judul dinamis
+  if (lv === 1) {
+    if (state.pemicuL1 === "durasi") {
+      const j = Math.floor(state.durasiBerturut / 60);
+      $("#alertTitle").textContent = `ANDA SUDAH MENGEMUDI ${j} JAM BERTURUT-TURUT`;
+    } else {
+      $("#alertTitle").textContent = `TOTAL MENGEMUDI HARI INI SUDAH ${Math.floor(state.totalHarian / 60)} JAM`;
+    }
+    $("#alertSub").textContent = "Disarankan istirahat minimal 30 menit sebelum melanjutkan perjalanan.";
+  }
+
+  // Tombol tunda: hanya Level 1, sekali pakai
+  const bs = $("#btnSnooze");
+  bs.hidden = lv !== 1;
+  bs.disabled = state.sudahSnooze;
+  bs.textContent = state.sudahSnooze ? "Pengingat sudah ditunda sekali" : "Ingatkan 10 menit lagi";
+
+  // Tingkat kelelahan
+  // Tingkat kelelahan diperkirakan dari porsi batas waktu yang sudah terpakai
+  const porsi = Math.max(state.durasiBerturut / CFG.BATAS_BERTURUT, state.totalHarian / CFG.BATAS_HARIAN);
+  const lbl = lv === 1 ? "TINGGI" : porsi >= 0.75 ? "SEDANG" : "RENDAH";
+  const pct = lv === 1 ? 85 : Math.min(70, Math.max(3, porsi * 70));
+  $("#meterLabel").textContent = lbl;
+  $("#meterFill").style.width = pct + "%";
+  $("#meterBar").setAttribute("aria-valuenow", Math.round(pct));
+  $("#meterBar").setAttribute("aria-valuetext", lbl);
+
+}
+
+/* =====================================================================
+   J. RENDER LAYAR 2 – REST AREA (peta SVG tiruan)
+   ===================================================================== */
+// Kurva jalan tol (dua segmen Bezier kubik, sama dengan path SVG)
+const SEG1 = [[30,240],[120,200],[140,150],[210,130]];
+const SEG2 = [[210,130],[280,110],[330,70],[380,40]];
+function bez(p, t) {
+  const u = 1 - t;
+  return [0,1].map(k => u*u*u*p[0][k] + 3*u*u*t*p[1][k] + 3*u*t*t*p[2][k] + t*t*t*p[3][k]);
+}
+const POS_KENDARAAN = bez(SEG1, .25);
+const POS_RA = {"72": bez(SEG1, 1), "88": bez(SEG2, .6)};
+
+function gambarPeta() {
+  const [vx, vy] = POS_KENDARAAN;
+  $("#vehicle").setAttribute("transform", `translate(${vx},${vy}) rotate(-60)`);
+  for (const id of ["72","88"]) {
+    const [x, y] = POS_RA[id]; const ra = REST_AREAS[id];
+    const g = $("#pin" + id);
+    const warna = ra.tersedia ? "#1E7F3B" : "#D40000";
+    g.innerHTML = `
+      <g transform="translate(${x},${y})">
+        <circle r="5" fill="#000" opacity=".2" cy="2"/>
+        <path d="M0 0 C -10 -12 -14 -18 -14 -26 A14 14 0 1 1 14 -26 C 14 -18 10 -12 0 0Z" fill="${warna}" stroke="#fff" stroke-width="2.5"/>
+        <text y="-21" text-anchor="middle" font-family="Archivo Black" font-size="13" fill="#fff">P</text>
+        <g transform="translate(${id === "72" ? -64 : -30},-62)">
+          <rect width="${id === "72" ? 60 : 60}" height="20" rx="6" fill="#fff" stroke="#000" stroke-width="1.2"/>
+          <text x="30" y="14" text-anchor="middle" font-family="Inter" font-weight="800" font-size="10.5" fill="#000">KM ${id}</text>
+        </g>
+      </g>`;
+    g.setAttribute("role", "button");
+    g.setAttribute("aria-label", `Rest Area KM ${id}`);
+  }
+}
+function garisRute() {
+  const pts = [];
+  for (let t = .25; t <= 1.0001; t += .05) pts.push(bez(SEG1, t));
+  if (state.raDipilih === "88") for (let t = .05; t <= .6001; t += .05) pts.push(bez(SEG2, t));
+  $("#routeLine").setAttribute("points", pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" "));
+  for (const id of ["72","88"]) $("#pin" + id).style.opacity = state.raDipilih === id ? 1 : .75;
+}
+
+function renderRestArea() {
+  $("#raList").innerHTML = Object.entries(REST_AREAS).map(([id, ra]) => `
+    <button class="ra-card" data-action="ra-detail" data-ra="${id}" aria-pressed="${state.raDipilih === id}" aria-label="Rest Area KM ${id}, ${ra.jarak}, ${ra.waktu}, ${ra.badge}. Ketuk untuk detail fasilitas.">
+      <div class="row">
+        <div><div class="nama">REST AREA KM ${id}</div><div class="muted up">${ra.jarak} · ${ra.waktu}</div></div>
+        <span class="badge ${ra.tersedia ? "hijau" : "merah"}">${ra.badge}</span>
+      </div>
+      <div class="sel">✓ Dipilih sebagai tujuan</div>
+    </button>`).join("");
+  $("#btnNav").textContent = `Arahkan ke KM ${state.raDipilih}`;
+  garisRute();
+}
+
+function bukaDetailRA(id) {
+  const ra = REST_AREAS[id];
+  const fas = Object.entries(ra.fasilitas).map(([n, ada]) => `<li><span>${n}</span><span class="${ada ? "ok" : "no"}">${ada ? "✓ Tersedia" : "✕ Tidak ada"}</span></li>`).join("");
+  bukaSheet(`
+    <h3 id="sheetTitle">Rest Area KM ${id}</h3>
+    <div class="row" style="margin-bottom:4px"><span class="muted up">${ra.jarak} · ${ra.waktu}</span><span class="badge ${ra.tersedia ? "hijau" : "merah"}">${ra.badge}</span></div>
+    <p class="muted" style="margin:4px 0 0">${ra.catatan}</p>
+    <div class="stack">
+      <div class="card-title" style="margin:0">Fasilitas</div>
+      <ul class="fac-list">${fas}</ul>
+      ${ra.tersedia ? "" : `<div class="status-line"><span>⚠</span>Parkir armada penuh. Pertimbangkan Rest Area KM 72.</div>`}
+      <button class="btn btn-biru" style="min-height:54px;font-size:16px" data-action="pilih-ra" data-ra="${id}">Pilih sebagai tujuan</button>
+      <button class="btn btn-abu" data-action="close">Tutup</button>
+    </div>`);
+}
+
+/* =====================================================================
+   K. RENDER LAYAR 3 – ECO ROUTE
+   ===================================================================== */
+function renderEco() {
+  const eco = state.ruteDipilih === "eco";
+  $$(".seg button").forEach(b => b.setAttribute("aria-checked", b.dataset.route === state.ruteDipilih));
+  $("#altCard").classList.toggle("fast", !eco);
+  $("#altTitle").textContent = eco ? "Rute alternatif diaktifkan" : "Rute tercepat diaktifkan";
+  $("#altDesc").textContent = eco
+    ? "Perkiraan hemat 15 persen BBM dibanding rute tercepat"
+    : "Tiba 7 menit lebih cepat, tetapi BBM 1,5 L lebih boros dibanding rute eco";
+  $("#rtEco").classList.toggle("pilih", eco);
+  $("#rtCepat").classList.toggle("pilih", !eco);
+}
+function renderKml() {
+  const v = state.kml, boros = v < 10;
+  $("#kml").textContent = koma(v);
+  $("#kmlFill").style.width = Math.min(100, v / 20 * 100) + "%";
+  $("#kmlFill").style.background = boros ? "#D40000" : "#1E7F3B";
+  $("#kmlBar").setAttribute("aria-valuenow", v.toFixed(1));
+  const b = $("#ecoBadge"); b.textContent = boros ? "Boros" : "Efisien"; b.className = "badge " + (boros ? "merah" : "hijau");
+}
+// Fluktuasi pelan konsumsi BBM tiap 3 detik (random walk)
+setInterval(() => {
+  if (!bergerak()) return;
+  const target = state.ruteDipilih === "eco" ? 12.6 : 11.2;
+  let v = state.kml + (Math.random() - .5) * 1.1 + (target - state.kml) * .15;
+  if (Math.random() < .08) v -= 2.2; // sesekali akselerasi mendadak → boros
+  state.kml = Math.max(7.5, Math.min(16.5, v));
+  renderKml();
+}, 3000);
+// Tips berganti bergiliran
+function renderTip() {
+  const t = $("#tipText"); t.style.opacity = 0;
+  setTimeout(() => { t.textContent = TIPS[state.tipIdx]; t.style.opacity = 1; }, 250);
+  $("#tipDots").innerHTML = TIPS.map((_, i) => `<i class="${i === state.tipIdx ? "on" : ""}"></i>`).join("");
+}
+setInterval(() => { state.tipIdx = (state.tipIdx + 1) % TIPS.length; renderTip(); }, 6000);
+$$(".seg button").forEach(b => b.addEventListener("click", () => {
+  state.ruteDipilih = b.dataset.route; renderEco();
+  toast(b.dataset.route === "eco" ? "Rute Eco dipilih" : "Rute Tercepat dipilih");
+}));
+
+/* =====================================================================
+   L. LAYAR 4 – SOS (tekan & tahan 2 detik) dan layanan
+   ===================================================================== */
+const SOS_TAHAN = 2000, KELILING = 2 * Math.PI * 112;
+let sosMulai = null, sosRaf = null, sosTimer = null;
+function sosProgres(p) { $("#sosRing").style.strokeDashoffset = KELILING * (1 - p); }
+function sosStart(e) {
+  if (sosMulai !== null) return;
+  if (e && e.type === "pointerdown") { try { e.target.setPointerCapture(e.pointerId); } catch(_){} }
+  sosMulai = performance.now();
+  $("#sosBtn").classList.add("holding");
+  $("#sosHint").textContent = "Terus tahan…";
+  const loop = now => {
+    if (sosMulai === null) return;
+    const p = Math.min(1, (now - sosMulai) / SOS_TAHAN);
+    sosProgres(p);
+    if (p >= 1) { sosSelesai(true); return; }
+    sosRaf = requestAnimationFrame(loop);
+  };
+  sosRaf = requestAnimationFrame(loop);
+}
+function sosSelesai(aktif) {
+  if (sosMulai === null) return;
+  sosMulai = null; cancelAnimationFrame(sosRaf);
+  $("#sosBtn").classList.remove("holding");
+  $("#sosHint").textContent = "Tahan 2 detik";
+  sosProgres(0);
+  if (aktif) bukaSOS();
+}
+const sosBtn = $("#sosBtn");
+sosBtn.addEventListener("pointerdown", sosStart);
+["pointerup","pointercancel","pointerleave"].forEach(ev => sosBtn.addEventListener(ev, () => sosSelesai(false)));
+sosBtn.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); sosStart(e); } });
+sosBtn.addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); sosSelesai(false); } });
+sosBtn.addEventListener("contextmenu", e => e.preventDefault());
+
+/* bukaSOS() ada di modul Q (dikirim ke server) */
+
+const LAYANAN = {
+  derek:   {judul:"Permintaan Derek",     opsi:["Mesin mogok","Ban pecah / velg rusak","Kecelakaan ringan","Lainnya"], unit:"Unit derek D-07", eta:25},
+  mekanik: {judul:"Permintaan Mekanik",   opsi:["Mesin tidak mau hidup","Overheat","Masalah rem","Kelistrikan / aki"], unit:"Mekanik keliling M-03", eta:18},
+  helper:  {judul:"Permintaan Helper",    opsi:["Pengemudi pengganti (lelah)","Bantuan bongkar muat","Pendamping perjalanan"], unit:"Helper H-11", eta:35}
+};
+function bukaLayanan(jenis) {
+  const L = LAYANAN[jenis];
+  bukaSheet(`
+    <h3 id="sheetTitle">${L.judul}</h3>
+    <p class="muted" style="margin:0">Simulasi – permintaan tidak benar-benar dikirim.</p>
+    <form class="stack" data-form="svc" data-svc="${jenis}">
+      <div class="field"><label for="fMasalah">Jenis kebutuhan</label>
+        <select id="fMasalah">${L.opsi.map(o => `<option>${o}</option>`).join("")}</select></div>
+      <div class="loc"><b>Lokasi</b><br>${LOKASI_TIRUAN}</div>
+      <div class="field"><label for="fCatatan">Catatan (opsional)</label><textarea id="fCatatan" rows="2" placeholder="Contoh: truk di bahu jalan, lampu hazard menyala"></textarea></div>
+      <button type="submit" class="btn btn-hitam">Kirim permintaan</button>
+      <button type="button" class="btn btn-abu" data-action="close">Batal</button>
+    </form>`);
+}
+
+function bukaJadwal() {
+  const besok = new Date(); besok.setDate(besok.getDate() + 1);
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  bukaSheet(`
+    <h3 id="sheetTitle">Jadwalkan Servis</h3>
+    <p class="muted" style="margin:0">Simulasi – jadwal tidak dikirim ke bengkel sungguhan.</p>
+    <form class="stack" data-form="servis">
+      <div class="field"><label for="fTgl">Tanggal</label><input type="date" id="fTgl" required min="${iso(new Date())}" value="${iso(besok)}"></div>
+      <div class="field"><label for="fBengkel">Bengkel</label>
+        <select id="fBengkel"><option>Bengkel Armada Sejahtera – Cikampek (8 km)</option><option>Bengkel Rest Area KM 72 (4,2 km)</option><option>Pool Armada Pusat – Bekasi</option></select></div>
+      <fieldset style="border:0;padding:0;margin:0"><legend class="field" style="padding:0"><label style="margin:0">Jenis servis</label></legend>
+        <label class="chk"><input type="checkbox" checked> Ganti oli mesin</label>
+        <label class="chk"><input type="checkbox" checked> Servis berkala</label>
+        <label class="chk"><input type="checkbox" checked> Cek kampas rem</label>
+      </fieldset>
+      <button type="submit" class="btn btn-hitam">Simpan jadwal</button>
+      <button type="button" class="btn btn-abu" data-action="close">Batal</button>
+    </form>`);
+}
+
+/* =====================================================================
+   M. DELEGASI AKSI DI DALAM PONSEL
+   ===================================================================== */
+$("#phone").addEventListener("click", e => {
+  const pin = e.target.closest(".pin");
+  if (pin) { bukaDetailRA(pin.dataset.ra); return; }
+  const el = e.target.closest("[data-action]"); if (!el) return;
+  const a = el.dataset.action;
+  if (a === "go-rest") { state.raDipilih = "72"; renderRestArea(); pindahTab("rest"); toast("Rest Area KM 72 dipilih sebagai tujuan"); }
+  else if (a === "snooze") tunda();
+  else if (a === "drive") toggleMengemudi();
+  else if (a === "ra-detail") bukaDetailRA(el.dataset.ra);
+  else if (a === "pilih-ra") { state.raDipilih = el.dataset.ra; renderRestArea(); tutupSheet(); toast(`Rest Area KM ${el.dataset.ra} dipilih sebagai tujuan`); }
+  else if (a === "navigate") { toast(`Navigasi dimulai ke Rest Area KM ${state.raDipilih}`); log(`Navigasi dimulai ke Rest Area KM ${state.raDipilih}`); }
+  else if (a === "svc") bukaLayanan(el.dataset.svc);
+  else if (a === "schedule") bukaJadwal();
+  else if (a === "sos-cancel") { tutupSheet(); toast("SOS dibatalkan"); log("SOS dibatalkan oleh pengemudi"); batalkanSOS(); }
+  else if (aksiAkun(a, el)) { /* ditangani di modul akun */ }
+  else if (a === "close") tutupSheet();
+});
+$("#phone").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.dataset.form === "svc") {
+    const L = LAYANAN[f.dataset.svc], m = $("#fMasalah").value;
+    log(`${L.judul} dikirim: ${m} (simulasi)`);
+    f.outerHTML = `<div class="stack"><div class="status-line ok">✓ Permintaan diterima · ${L.unit}</div>
+      <div class="loc"><b>Kebutuhan:</b> ${m}<br><b>Perkiraan tiba:</b> ±${L.eta} menit (simulasi)</div>
+      <button class="btn btn-hitam" data-action="close">Selesai</button></div>`;
+    const b = $("#sheet [data-action=close]"); if (b) b.focus();
+  } else if (["tambah","reset-sandi","sandi"].includes(f.dataset.form)) {
+    formAkun(f);
+  } else if (f.dataset.form === "servis") {
+    const tgl = new Date($("#fTgl").value + "T09:00");
+    const teks = tgl.toLocaleDateString("id-ID", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+    const bengkel = $("#fBengkel").value.split(" (")[0];
+    tutupSheet(); toast(`Servis dijadwalkan ${teks} · ${bengkel}`);
+    log(`Servis dijadwalkan: ${teks}, ${bengkel} (simulasi)`);
+  }
+});
+
+/* =====================================================================
+   N. RENDER UMUM (dipanggil tiap tick)
+   ===================================================================== */
+function render() {
+  renderPeringatan();
+  perbaruiStatus();
+  const lv = state.level;
+  $("#tab-peringatan").classList.toggle("has-alert", lv > 0);
+
+}
+
+/* =====================================================================
+   O. RESET STATE MENGEMUDI
+   ===================================================================== */
+function resetSemua() {
+  Object.assign(state, {
+    simMin:0, running:true, durasiBerturut:0, totalHarian:0, statusKendaraan:"berhenti", perjalananDimulai:false,
+    lamaBerhenti:0, istirahatSahTercatat:false,
+    sudahSnooze:false, snoozeSampai:null, level:0, alasan:"", pemicuL1:null
+  });
+  tutupSheet();
+  evaluasi();
+}
+
+
+/* =====================================================================
+   Q. KONEKSI SERVER (API Vercel + Neon), LOGIN & MODE ADMIN
+   - Pengemudi: heartbeat status tiap 10 detik, log kejadian dikirim ke server,
+     SOS dikirim dengan lokasi GPS dan statusnya dipantau.
+   - Admin: data diperbarui otomatis tiap 3 detik (pengemudi, log, SOS).
+   ===================================================================== */
+const TOKEN_KEY = "dfat-token", ANTRE_KEY = "dfat-antre";
+const POLL_ADMIN = 3000, HEARTBEAT = 10000, POLL_SOS = 3000;
+let sesi = null, token = null;
+try { token = localStorage.getItem(TOKEN_KEY); } catch(e) {}
+
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inisial = n => String(n).trim().split(/\s+/).slice(0,2).map(w => w[0] || "").join("").toUpperCase() || "?";
+const waktuNyata = t => new Date(t).toLocaleString("id-ID", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
+function relatif(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "baru saja";
+  if (m < 60) return `${m} mnt lalu`;
+  if (m < 1440) return `${Math.floor(m/60)} j lalu`;
+  return `${Math.floor(m/1440)} hari lalu`;
+}
+const hariIni = () => new Date().toDateString();
+
+/* ---------- Pemanggil API ---------- */
+async function panggil(jalur, {method = "GET", data, keepalive = false} = {}) {
+  let r;
+  try {
+    r = await fetch("/api/" + jalur, {
+      method, keepalive, cache: "no-store",
+      headers: {"Content-Type": "application/json", ...(token ? {Authorization: "Bearer " + token} : {})},
+      body: data !== undefined ? JSON.stringify(data) : undefined
+    });
+  } catch (e) {
+    statusJaringan(false);
+    throw new Error("Tidak ada koneksi internet.");
+  }
+  statusJaringan(true);
+  let j = {};
+  try { j = await r.json(); } catch(e) {}
+  if (r.status === 401 && sesi) sesiBerakhir(j.error);
+  if (!r.ok) { const err = new Error(j.error || "Gagal terhubung ke server."); err.status = r.status; throw err; }
+  return j;
+}
+function statusJaringan(ok) { $("#netBar").hidden = ok; }
+
+/* ---------- Login / logout ---------- */
+function tampilkanLogin(pesan = "") {
+  $("#loginView").hidden = false;
+  $(".screens").inert = true;
+  $("#navDriver").hidden = true; $("#navAdmin").hidden = true;
+  document.documentElement.style.setProperty("--tab-warna", "#FF0000");
+  $("#lgPass").value = ""; $("#lgErr").textContent = pesan;
+  $("#lgBtn").disabled = false; $("#lgBtn").textContent = "Masuk";
+  setTimeout(() => $("#lgUser").focus(), 50);
+}
+
+async function masuk(user, pulihkan = false) {
+  sesi = user;
+  $("#loginView").hidden = true;
+  $(".screens").inert = false;
+  $$(".acct").forEach(b => { b.textContent = inisial(user.nama); b.setAttribute("aria-label", `Akun: ${user.nama}`); });
+  if (user.role === "driver") {
+    resetSemua();
+    $("#navDriver").hidden = false; $("#navAdmin").hidden = true;
+    pindahTab("peringatan");
+    await pulihkanPerjalanan();
+    if (!pulihkan) { log("Masuk ke aplikasi sebagai pengemudi"); toast(`Selamat datang, ${user.nama}`); }
+    kirimTrip(true);
+  } else {
+    $("#navDriver").hidden = true; $("#navAdmin").hidden = false;
+    pindahTab("adm-driver");
+    sosDikenal = null;
+    await pollAdmin();
+  }
+  render();
+}
+
+async function keluar() {
+  if (!sesi) return;
+  if (sesi.role === "driver") {
+    log("Keluar dari aplikasi");
+    await kirimEvent();
+    try { await panggil("trip", {method:"PUT", data:{state:{}, status:"offline", durasi:0, total:state.totalHarian, level:0}}); } catch(e) {}
+  }
+  akhiriSesi();
+  tampilkanLogin();
+}
+function akhiriSesi() {
+  tutupSheet();
+  sesi = null; token = null; sosAktif = null; feed = null;
+  clearInterval(sosPollT); clearTimeout(pollAdminT);
+  antreEvent = []; simpanAntre();
+  try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
+  resetSemua();
+}
+function sesiBerakhir(pesan) { akhiriSesi(); tampilkanLogin(pesan || "Sesi berakhir, silakan masuk lagi."); }
+
+$("#loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("#lgBtn");
+  btn.disabled = true; btn.textContent = "Memeriksa…"; $("#lgErr").textContent = "";
+  try {
+    const r = await panggil("login", {method:"POST", data:{username:$("#lgUser").value, password:$("#lgPass").value}});
+    token = r.token;
+    try { localStorage.setItem(TOKEN_KEY, token); } catch(e) {}
+    await masuk(r.user);
+  } catch (err) {
+    $("#lgErr").textContent = err.message;
+  } finally { btn.disabled = false; btn.textContent = "Masuk"; }
+});
+$("#lgShow").addEventListener("click", () => {
+  const p = $("#lgPass"), lihat = p.type === "password";
+  p.type = lihat ? "text" : "password";
+  $("#lgShow").textContent = lihat ? "Sembunyi" : "Lihat";
+  $("#lgShow").setAttribute("aria-label", lihat ? "Sembunyikan kata sandi" : "Tampilkan kata sandi");
+});
+
+/* ---------- Pengemudi: log kejadian & heartbeat ---------- */
+let antreEvent = [];
+try { antreEvent = JSON.parse(localStorage.getItem(ANTRE_KEY)) || []; } catch(e) {}
+let kirimEventT = null, sedangKirim = false;
+function catatDriver(teks, jenis = "") {
+  antreEvent.push({teks, jenis});
+  if (antreEvent.length > 200) antreEvent = antreEvent.slice(-200);
+  simpanAntre();
+  clearTimeout(kirimEventT); kirimEventT = setTimeout(kirimEvent, 400);
+}
+function simpanAntre() { try { localStorage.setItem(ANTRE_KEY, JSON.stringify(antreEvent)); } catch(e) {} }
+async function kirimEvent(keepalive = false) {
+  if (sedangKirim || !antreEvent.length || !sesi || sesi.role !== "driver") return;
+  sedangKirim = true;
+  const paket = antreEvent.slice(0, 30);
+  try {
+    await panggil("events", {method:"POST", data:{items:paket}, keepalive});
+    antreEvent = antreEvent.slice(paket.length); simpanAntre();
+  } catch(e) { /* dicoba lagi pada heartbeat berikutnya */ }
+  sedangKirim = false;
+}
+
+const KUNCI_PERJALANAN = ["durasiBerturut","totalHarian","statusKendaraan","perjalananDimulai","lamaBerhenti","istirahatSahTercatat","sudahSnooze","snoozeSampai","simMin"];
+let tripTerakhir = 0, tandaTerakhir = "";
+function statusSekarang() { return !state.perjalananDimulai ? "siap" : bergerak() ? "bergerak" : "berhenti"; }
+async function kirimTrip(paksa = false, keepalive = false) {
+  if (!sesi || sesi.role !== "driver") return;
+  const tanda = statusSekarang() + state.level;
+  if (!paksa && tanda === tandaTerakhir && Date.now() - tripTerakhir < HEARTBEAT) return;
+  tripTerakhir = Date.now(); tandaTerakhir = tanda;
+  const snap = {hari: hariIni()};
+  for (const k of KUNCI_PERJALANAN) snap[k] = state[k];
+  try {
+    await panggil("trip", {method:"PUT", keepalive, data:{state:snap, status:statusSekarang(), durasi:state.durasiBerturut, total:state.totalHarian, level:state.level}});
+  } catch(e) {}
+  kirimEvent(keepalive);
+}
+// dipanggil dari render(): kirim segera bila status/level berubah, selain itu tiap 10 detik
+function perbaruiStatus() { kirimTrip(false); }
+
+// Lanjutkan perjalanan yang tersimpan di server (hari yang sama), termasuk waktu saat aplikasi tertutup
+async function pulihkanPerjalanan() {
+  try {
+    const r = await panggil("trip");
+    const p = r.trip;
+    if (!p || p.hari !== hariIni() || !p.perjalananDimulai) return;
+    for (const k of KUNCI_PERJALANAN) if (k in p) state[k] = p[k];
+    const lewat = Math.max(0, (r.now - r.updatedAt) / 60000);
+    if (lewat > 0) langkah(lewat);
+    evaluasi();
+  } catch(e) {}
+}
+
+/* ---------- Pengemudi: SOS ke admin ---------- */
+let sosAktif = null, sosPollT = null;
+function ambilLokasi() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(
+      p => res({lat:p.coords.latitude, lng:p.coords.longitude, akurasi:p.coords.accuracy}),
+      () => res(null), {enableHighAccuracy:true, timeout:6000, maximumAge:30000});
+  });
+}
+const linkPeta = (lat, lng) => `https://www.google.com/maps?q=${encodeURIComponent(lat + "," + lng)}`;
+
+function bukaSOS() {
+  getar([300,100,300]); nada(660,0,.15,"square",.2); nada(660,.2,.15,"square",.2);
+  bukaSheet(`
+    <h3 id="sheetTitle" style="color:#D40000">SOS DARURAT</h3>
+    <p class="muted" style="margin:0">SOS dikirim ke admin armada beserta lokasi Anda. Untuk keadaan yang mengancam jiwa, hubungi juga 112.</p>
+    <div class="stack">
+      <div class="loc" id="sosLok"><b>Lokasi Anda</b><br>Mengambil lokasi GPS…</div>
+      <div class="loc"><b>Kendaraan</b><br>${esc(sesi && sesi.plat || "-")} · Pengemudi: ${esc(sesi ? sesi.nama : "-")}</div>
+      <div class="status-line" id="sosStatus"><span class="spin" aria-hidden="true"></span><span>Menyiapkan SOS…</span></div>
+      <div id="sosAksi"><button class="btn btn-merah" data-action="sos-cancel">Batalkan SOS</button></div>
+    </div>`);
+  kirimSOS();
+}
+function tulisSOS(html, ok = false) { const s = $("#sosStatus"); if (s) { s.className = "status-line" + (ok ? " ok" : ""); s.innerHTML = html; } }
+async function kirimSOS() {
+  const pos = await ambilLokasi();
+  const lok = $("#sosLok");
+  if (lok) lok.innerHTML = pos
+    ? `<b>Lokasi Anda</b><br>${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)} (±${Math.round(pos.akurasi)} m) · <a href="${linkPeta(pos.lat, pos.lng)}" target="_blank" rel="noopener">Buka peta</a>`
+    : `<b>Lokasi Anda</b><br>Lokasi GPS tidak tersedia (izin lokasi ditolak atau tidak didukung).`;
+  tulisSOS(`<span class="spin" aria-hidden="true"></span><span>Mengirim SOS ke admin…</span>`);
+  try {
+    const r = await panggil("sos", {method:"POST", data: pos || {}});
+    sosAktif = r.sos;
+    log("SOS dikirim ke admin", "al");
+    tampilStatusSOS();
+    clearInterval(sosPollT); sosPollT = setInterval(cekSOS, POLL_SOS);
+  } catch (e) {
+    tulisSOS(`<span>⚠</span><span>Gagal mengirim SOS: ${esc(e.message)} Hubungi 112 bila darurat.</span>`);
+    const a = $("#sosAksi"); if (a) a.innerHTML = `<button class="btn btn-merah" data-action="sos-ulang">Coba kirim lagi</button><button class="btn btn-abu" data-action="close" style="margin-top:10px">Tutup</button>`;
+  }
+}
+function tampilStatusSOS() {
+  if (!sosAktif) return;
+  const s = sosAktif.status, a = $("#sosAksi");
+  if (s === "baru") tulisSOS(`<span class="spin" aria-hidden="true"></span><span>SOS terkirim. Menunggu admin menanggapi…</span>`);
+  else if (s === "ditangani") tulisSOS(`<span>✓</span><span>${esc(sosAktif.ditanganiOleh || "Admin")} menangani SOS Anda. Petugas menuju lokasi.</span>`, true);
+  else if (s === "selesai") tulisSOS(`<span>✓</span><span>SOS ditandai selesai oleh admin.</span>`, true);
+  if (a && (s === "selesai" || s === "dibatalkan")) a.innerHTML = `<button class="btn btn-hitam" data-action="close">Tutup</button>`;
+}
+async function cekSOS() {
+  if (!sosAktif) { clearInterval(sosPollT); return; }
+  try {
+    const r = await panggil("sos?id=" + encodeURIComponent(sosAktif.id));
+    const lama = sosAktif.status; sosAktif = r.sos;
+    if (lama !== sosAktif.status) {
+      if (sosAktif.status === "ditangani") { toast("Admin menangani SOS Anda"); nada(880,0,.2); nada(1175,.25,.3); getar([200,100,200]); }
+      if (sosAktif.status === "selesai") toast("SOS selesai ditangani");
+    }
+    tampilStatusSOS();
+    if (["selesai","dibatalkan"].includes(sosAktif.status)) { clearInterval(sosPollT); sosAktif = null; }
+  } catch(e) {}
+}
+async function batalkanSOS() {
+  if (!sosAktif) return;
+  const id = sosAktif.id; sosAktif = null; clearInterval(sosPollT);
+  try { await panggil("sos", {method:"PATCH", data:{id, status:"dibatalkan"}}); } catch(e) { toast("Gagal membatalkan: " + e.message); }
+}
+
+/* ---------- Admin: data real-time ---------- */
+let feed = null, sosDikenal = null, pollAdminT = null, alarmSOST = 0;
+const LABEL_STATUS = {bergerak:["Bergerak","hijau"], berhenti:["Berhenti","biru"], siap:["Siap berangkat","abu"], offline:["Offline","abu"]};
+const LABEL_SOS = {baru:["Baru","merah"], ditangani:["Ditangani","biru"], selesai:["Selesai","hijau"], dibatalkan:["Dibatalkan","abu"]};
+
+async function pollAdmin() {
+  clearTimeout(pollAdminT);
+  if (!sesi || sesi.role !== "admin") return;
+  try {
+    const u = $("#admLogDriver").value || "semua", p = $("#admLogPenting").checked ? "1" : "0";
+    feed = await panggil(`feed?driver=${encodeURIComponent(u)}&penting=${p}`);
+    if (!sesi || sesi.role !== "admin") return;
+    cekSOSBaru();
+    renderAdmin();
+    $("#admSync").textContent = "Diperbarui " + new Date().toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+  } catch(e) {
+    $("#admSync").textContent = "Gagal memperbarui · mencoba lagi…";
+  }
+  if (sesi && sesi.role === "admin") pollAdminT = setTimeout(pollAdmin, document.hidden ? 10000 : POLL_ADMIN);
+}
+function cekSOSBaru() {
+  const baru = feed.sos.filter(s => s.status === "baru");
+  if (sosDikenal === null) {             // pemuatan pertama
+    sosDikenal = new Set(feed.sos.map(s => s.id));
+    if (baru.length) { pindahTab("adm-sos"); toast(`${baru.length} SOS darurat belum ditangani`); alarmSOS(); }
+    return;
+  }
+  const masuk = baru.filter(s => !sosDikenal.has(s.id));
+  feed.sos.forEach(s => sosDikenal.add(s.id));
+  if (masuk.length) {
+    tutupSheet(); pindahTab("adm-sos");
+    toast(`SOS DARURAT dari ${masuk[0].nama}`);
+    alarmSOS();
+  } else if (baru.length && Date.now() - alarmSOST > 15000) alarmSOS();  // ingatkan lagi selama belum ditangani
+}
+function alarmSOS() {
+  alarmSOST = Date.now();
+  for (let i = 0; i < 3; i++) { nada(880, i*.5, .22, "square", .22); nada(660, i*.5 + .25, .22, "square", .22); }
+  getar([300,100,300,100,300]);
+}
+
+function renderAdmin() {
+  if (!sesi || sesi.role !== "admin" || !feed) return;
+  const drv = feed.drivers;
+  const terbuka = feed.sos.filter(x => x.status === "baru" || x.status === "ditangani");
+  const baru = feed.sos.filter(x => x.status === "baru").length;
+  $("#tab-adm-sos").classList.toggle("has-alert", baru > 0);
+
+  const jalan = drv.filter(d => d.status === "bergerak").length;
+  $("#admStats").innerHTML = `
+    <div><b>${drv.filter(d => d.aktif).length}</b><span>Pengemudi aktif</span></div>
+    <div><b>${jalan}</b><span>Sedang jalan</span></div>
+    <div class="${terbuka.length ? "merah" : ""}"><b>${terbuka.length}</b><span>SOS terbuka</span></div>`;
+
+  $("#admDriverList").innerHTML = drv.length ? drv.map(d => {
+    const [lbl, warna] = d.aktif ? (LABEL_STATUS[d.status] || ["Belum aktif","abu"]) : ["Nonaktif","hitam"];
+    const lv = d.level && d.status !== "offline" ? `<span class="c-merah"> · Peringatan istirahat</span>` : "";
+    const sosD = terbuka.some(x => x.username === d.username) ? `<span class="badge merah" style="margin-left:6px">SOS</span>` : "";
+    const now = d.t ? `Durasi ${fmtJM(d.durasi)} · Hari ini ${fmtJM(d.total)}${lv}<br><span class="muted">Update ${relatif(d.t)}</span>` : `<span class="muted">Belum pernah masuk</span>`;
+    return `<div class="drv ${d.aktif ? "" : "off"}">
+      <div class="row"><div><div class="nama">${esc(d.nama)}${sosD}</div><div class="meta">@${esc(d.username)} · ${esc(d.plat || "-")} · ${esc(d.telp || "-")}</div></div>
+      <span class="badge ${warna}">${lbl}</span></div>
+      <div class="now">${now}</div>
+      <div class="acts">
+        <button class="dark" data-action="adm-lihat-log" data-u="${esc(d.username)}">Lihat log</button>
+        <button data-action="adm-kelola" data-id="${d.id}">Kelola</button>
+      </div></div>`;
+  }).join("") : `<div class="empty">Belum ada akun pengemudi. Tambahkan dengan tombol di atas.</div>`;
+
+  // pilihan pengemudi pada log (pertahankan pilihan)
+  const sel = $("#admLogDriver"), pilih = sel.value || "semua";
+  const opsi = `<option value="semua">Semua pengemudi</option>` + drv.map(d => `<option value="${esc(d.username)}">${esc(d.nama)} (@${esc(d.username)})</option>`).join("");
+  if (sel.dataset.opsi !== opsi) { sel.innerHTML = opsi; sel.dataset.opsi = opsi; sel.value = [...sel.options].some(o => o.value === pilih) ? pilih : "semua"; }
+  renderAdminLog();
+
+  const sum = $("#admSosSum");
+  sum.className = "sos-sum " + (terbuka.length ? "on" : "off");
+  sum.innerHTML = terbuka.length
+    ? `<div class="ico" aria-hidden="true">SOS</div><div><b>${terbuka.length} SOS TERBUKA</b><span class="muted up">${baru} baru · ${terbuka.length - baru} ditangani</span></div>`
+    : `<div class="ico" aria-hidden="true">✓</div><div><b>TIDAK ADA SOS AKTIF</b><span class="muted up">Semua pengemudi aman</span></div>`;
+  $("#admSosList").innerHTML = feed.sos.length ? feed.sos.map(x => {
+    const [lbl, w] = LABEL_SOS[x.status] || ["-","abu"];
+    const peta = x.lat !== null && x.lng !== null ? ` · <a href="${linkPeta(x.lat, x.lng)}" target="_blank" rel="noopener">Buka peta</a>` : "";
+    const acts = x.status === "baru"
+      ? `<button class="btn btn-merah" data-action="sos-tangani" data-id="${esc(x.id)}">Tangani</button>`
+      : x.status === "ditangani" ? `<button class="btn btn-hijau" data-action="sos-selesai" data-id="${esc(x.id)}">Selesai</button>` : "";
+    const telp = (x.status === "baru" || x.status === "ditangani") && x.telp ? `<a class="btn btn-abu" href="tel:${esc(x.telp.replace(/[^\d+]/g, ""))}">Telepon</a>` : "";
+    const oleh = x.ditanganiOleh && x.status !== "baru" ? `<div class="muted" style="margin-top:6px">Ditangani oleh ${esc(x.ditanganiOleh)} · ${relatif(x.diubah)}</div>` : "";
+    return `<div class="sos-item ${x.status === "baru" ? "baru" : ""}">
+      <div class="row"><div><div style="font-weight:800;font-size:15px">${esc(x.nama)}</div><div class="muted">${esc(x.plat || "-")} · ${esc(x.telp || "-")}<br>${waktuNyata(x.dibuat)} (${relatif(x.dibuat)})</div></div><span class="badge ${w}">${lbl}</span></div>
+      <div class="loc" style="margin-top:8px">${esc(x.lokasi || "-")}${x.akurasi ? ` (±${Math.round(x.akurasi)} m)` : ""}${peta}</div>
+      ${oleh}
+      ${acts || telp ? `<div class="acts">${acts}${telp}</div>` : ""}
+    </div>`;
+  }).join("") : `<div class="empty">Belum ada SOS.</div>`;
+}
+
+function renderAdminLog() {
+  if (!feed) return;
+  const u = $("#admLogDriver").value || "semua";
+  const item = feed.events;
+  $("#admLogCount").textContent = `${item.length} kejadian terbaru`;
+  $("#admLogList").innerHTML = item.length ? item.map(e => {
+    const kelas = /SOS dikirim/.test(e.teks) ? "k-sos" : e.jenis ? "k-" + e.jenis : "";
+    return `<li class="${kelas}"><div class="when"><span>${waktuNyata(e.t)}</span>${u === "semua" ? `<span>${esc(e.nama)}</span>` : ""}</div>${esc(e.teks)}</li>`;
+  }).join("") : `<li class="empty" style="border-left:1.5px dashed #bbb">Belum ada kejadian.</li>`;
+}
+$("#admLogDriver").addEventListener("change", pollAdmin);
+$("#admLogPenting").addEventListener("change", pollAdmin);
+
+async function ubahSOS(id, status, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await panggil("sos", {method:"PATCH", data:{id, status}});
+    toast(status === "ditangani" ? "SOS ditangani · pengemudi diberi tahu" : "SOS ditandai selesai");
+  } catch(e) { toast(e.message); }
+  pollAdmin();
+}
+
+/* ---------- Admin: tambah & kelola pengemudi ---------- */
+function bukaTambahPengemudi() {
+  bukaSheet(`
+    <h3 id="sheetTitle">Tambah Akun Pengemudi</h3>
+    <p class="muted" style="margin:0">Berikan nama pengguna dan kata sandi ini kepada pengemudi.</p>
+    <form class="stack" data-form="tambah" novalidate>
+      <div class="field"><label for="tNama">Nama lengkap</label><input id="tNama" required maxlength="40" autocomplete="off"></div>
+      <div class="field"><label for="tUser">Nama pengguna</label><input id="tUser" required maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="huruf kecil/angka, 3–20 karakter"></div>
+      <div class="field"><label for="tPass">Kata sandi awal</label><input id="tPass" required minlength="6" autocomplete="new-password" placeholder="minimal 6 karakter"></div>
+      <div class="field"><label for="tPlat">Nomor polisi kendaraan</label><input id="tPlat" maxlength="12" autocomplete="off" placeholder="contoh: B 1234 XYZ"></div>
+      <div class="field"><label for="tTelp">Nomor telepon</label><input id="tTelp" type="tel" maxlength="16" autocomplete="off" placeholder="08xx-xxxx-xxxx"></div>
+      <div class="login-err" id="tErr" role="alert"></div>
+      <button type="submit" class="btn btn-hitam">Simpan akun</button>
+      <button type="button" class="btn btn-abu" data-action="close">Batal</button>
+    </form>`);
+}
+function bukaKelola(id) {
+  const d = feed && feed.drivers.find(x => String(x.id) === String(id)); if (!d) return;
+  bukaSheet(`
+    <h3 id="sheetTitle">${esc(d.nama)}</h3>
+    <p class="muted" style="margin:0">@${esc(d.username)} · ${esc(d.plat || "-")} · ${esc(d.telp || "-")}</p>
+    <div class="stack">
+      <button class="btn ${d.aktif ? "btn-outline-merah" : "btn-hijau"}" data-action="adm-toggle" data-id="${d.id}" data-aktif="${d.aktif ? "0" : "1"}">${d.aktif ? "Nonaktifkan akun" : "Aktifkan akun"}</button>
+      <form class="stack" data-form="reset-sandi" data-id="${d.id}" novalidate style="margin:0">
+        <div class="field"><label for="rPass">Reset kata sandi</label><input id="rPass" minlength="6" autocomplete="new-password" placeholder="kata sandi baru, minimal 6 karakter"></div>
+        <div class="login-err" id="rErr" role="alert"></div>
+        <button type="submit" class="btn btn-hitam">Simpan kata sandi baru</button>
+      </form>
+      <button class="btn btn-abu" data-action="close">Tutup</button>
+    </div>`);
+}
+
+/* ---------- Akun: info & ganti kata sandi ---------- */
+function bukaAkun() {
+  if (!sesi) return;
+  const a = sesi;
+  bukaSheet(`
+    <h3 id="sheetTitle">${esc(a.nama)}</h3>
+    <p class="muted" style="margin:0">@${esc(a.username)} · ${a.role === "admin" ? "Admin armada" : "Pengemudi"}</p>
+    <div class="stack">
+      ${a.role === "driver" ? `<div class="loc"><b>Kendaraan</b><br>${esc(a.plat || "-")}<br><b>Telepon</b><br>${esc(a.telp || "-")}</div>
+        <p class="muted" style="margin:0">Status perjalanan dan kejadian Anda terkirim ke admin secara langsung.</p>` : ""}
+      <form class="stack" data-form="sandi" novalidate style="margin:0">
+        <div class="field"><label for="pLama">Kata sandi lama</label><input id="pLama" type="password" autocomplete="current-password"></div>
+        <div class="field"><label for="pBaru">Kata sandi baru</label><input id="pBaru" type="password" minlength="6" autocomplete="new-password"></div>
+        <div class="login-err" id="pErr" role="alert"></div>
+        <button type="submit" class="btn btn-abu">Ganti kata sandi</button>
+      </form>
+      <button class="btn btn-merah" data-action="logout">Keluar</button>
+      <button class="btn btn-abu" data-action="close">Tutup</button>
+    </div>`);
+}
+
+// Formulir di dalam sheet (dipanggil dari handler submit ponsel)
+async function formAkun(f) {
+  const tombol = f.querySelector("[type=submit]"); if (tombol) tombol.disabled = true;
+  const v = id => $(id).value.trim();
+  try {
+    if (f.dataset.form === "tambah") {
+      try {
+        await panggil("drivers", {method:"POST", data:{nama:v("#tNama"), username:v("#tUser"), password:$("#tPass").value, plat:v("#tPlat"), telp:v("#tTelp")}});
+        tutupSheet(); toast(`Akun ${v("#tNama") || ""} ditambahkan`.trim());
+      } catch(e) { $("#tErr").textContent = e.message; }
+      pollAdmin();
+    } else if (f.dataset.form === "reset-sandi") {
+      try {
+        await panggil("drivers", {method:"PATCH", data:{id:+f.dataset.id, password:$("#rPass").value}});
+        tutupSheet(); toast("Kata sandi pengemudi direset");
+      } catch(e) { $("#rErr").textContent = e.message; }
+    } else if (f.dataset.form === "sandi") {
+      try {
+        await panggil("password", {method:"POST", data:{lama:$("#pLama").value, baru:$("#pBaru").value}});
+        tutupSheet(); toast("Kata sandi berhasil diganti");
+      } catch(e) { $("#pErr").textContent = e.message; }
+    }
+  } finally { if (tombol && document.contains(tombol)) tombol.disabled = false; }
+}
+
+/* ---------- Aksi (dipanggil dari delegasi klik ponsel) ---------- */
+function aksiAkun(a, el) {
+  if (a === "akun") bukaAkun();
+  else if (a === "logout") keluar();
+  else if (a === "sos-ulang") { tulisSOS(`<span class="spin" aria-hidden="true"></span><span>Mencoba lagi…</span>`); $("#sosAksi").innerHTML = `<button class="btn btn-merah" data-action="sos-cancel">Batalkan SOS</button>`; kirimSOS(); }
+  else if (a === "adm-tambah") bukaTambahPengemudi();
+  else if (a === "adm-kelola") bukaKelola(el.dataset.id);
+  else if (a === "adm-lihat-log") { $("#admLogDriver").value = el.dataset.u; $("#admLogPenting").checked = false; pindahTab("adm-log"); pollAdmin(); }
+  else if (a === "adm-toggle") {
+    const aktif = el.dataset.aktif === "1"; el.disabled = true;
+    panggil("drivers", {method:"PATCH", data:{id:+el.dataset.id, aktif}})
+      .then(() => { tutupSheet(); toast(aktif ? "Akun diaktifkan" : "Akun dinonaktifkan"); pollAdmin(); })
+      .catch(e => { el.disabled = false; toast(e.message); });
+  }
+  else if (a === "sos-tangani") ubahSOS(el.dataset.id, "ditangani", el);
+  else if (a === "sos-selesai") ubahSOS(el.dataset.id, "selesai", el);
+  else return false;
+  return true;
+}
+
+async function initAkun() {
+  $$(".app-header").forEach(h => h.insertAdjacentHTML("beforeend", `<button class="acct" data-action="akun" aria-label="Akun">?</button>`));
+  setInterval(() => { if (sesi && sesi.role === "driver") kirimTrip(false); }, 2000);
+  if (!token) return tampilkanLogin();
+  // login otomatis bila token masih berlaku
+  tampilkanLogin(""); $("#lgBtn").disabled = true; $("#lgBtn").textContent = "Memeriksa sesi…";
+  try { const r = await panggil("me"); await masuk(r.user, true); }
+  catch(e) { if (e.status === 401) { token = null; try { localStorage.removeItem(TOKEN_KEY); } catch(_) {} tampilkanLogin(e.message); } else tampilkanLogin(e.message + " Coba muat ulang halaman."); }
+}
+
+/* =====================================================================
+   P. LOOP UTAMA (100 ms) & INISIALISASI
+   ===================================================================== */
+let tAkhir = performance.now();
+setInterval(() => {
+  const now = performance.now(), dtDetik = (now - tAkhir) / 1000; tAkhir = now;
+  if (state.running && sesi && sesi.role === "driver") langkah(dtDetik * state.speed / 60);
+  render();
+}, 100);
+// Kirim status segera saat aplikasi ditutup / pindah ke latar belakang
+document.addEventListener("visibilitychange", () => { if (document.hidden) kirimTrip(true, true); else if (sesi && sesi.role === "admin") pollAdmin(); });
+window.addEventListener("pagehide", () => kirimTrip(true, true));
+setInterval(() => { const d = new Date(); $("#sbTime").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }, 1000);
+
+gambarPeta();
+renderRestArea();
+renderEco();
+renderKml();
+renderTip();
+evaluasi();
+render();
+initAkun();
+</script>
+</body>
+</html>
