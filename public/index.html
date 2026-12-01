@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
 /* =====================================================================
    1. DASAR & VARIABEL
@@ -160,12 +161,37 @@ a.btn{text-decoration:none}
 /* =====================================================================
    5. LAYAR REST AREA
    ===================================================================== */
-.map-box{margin:-16px -16px 0; height:250px; flex:0 0 auto; background:#DCEBFA; border-bottom:1.5px solid #000; position:relative}
-.map-box > svg{width:100%;height:100%;display:block}
-.map-legend{position:absolute; right:10px; bottom:10px; background:#fff; border:1px solid #000; border-radius:8px; font-size:10.5px; font-weight:700; padding:5px 8px; display:flex; gap:10px}
+.map-box{margin:-16px -16px 0; height:280px; flex:0 0 auto; background:#DCEBFA; border-bottom:1.5px solid #000; position:relative; z-index:0; isolation:isolate}
+.map{position:absolute; inset:0; background:#E4ECF3; font-family:var(--font-isi)}
+.map-legend{position:absolute; right:10px; bottom:22px; z-index:500; background:#fff; border:1px solid #000; border-radius:8px; font-size:10.5px; font-weight:700; padding:5px 8px; display:flex; gap:10px; pointer-events:none}
 .map-legend span{display:flex;align-items:center;gap:4px}
+.map-recenter{position:absolute; right:10px; top:10px; z-index:500; width:44px; height:44px; border-radius:10px; border:1.5px solid #000; background:#fff; color:#0062B8; display:grid; place-items:center}
+.map-recenter:hover{background:#F0F6FD}
+.map-recenter svg{width:22px;height:22px}
+.map-msg{position:absolute; left:10px; right:64px; top:10px; z-index:500; background:#111; color:#fff; font-size:12px; font-weight:700; line-height:1.4; padding:8px 10px; border-radius:8px}
 .pulse{animation:denyut 1.6s ease-out infinite; transform-origin:center; transform-box:fill-box}
 @keyframes denyut{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.2);opacity:0}}
+/* Penanda di peta */
+.me-dot{position:relative;width:22px;height:22px}
+.me-dot i{position:absolute;inset:0;border-radius:50%;background:var(--biru);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.me-dot b{position:absolute;inset:0;border-radius:50%;background:var(--biru);animation:denyutMe 1.8s ease-out infinite}
+@keyframes denyutMe{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.8);opacity:0}}
+.ra-pin{filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)); transition:transform .2s cubic-bezier(.16,1,.3,1); transform-origin:bottom center}
+.ra-pin svg{display:block;width:100%;height:100%}
+.ra-pin.on{z-index:900!important}
+.leaflet-tooltip.ra-label{background:#fff;color:#000;border:1.2px solid #000;border-radius:6px;font:800 11px/1.2 var(--font-isi);padding:3px 7px;box-shadow:none;text-transform:uppercase}
+.leaflet-tooltip.ra-label::before{display:none}
+.leaflet-container a{color:#0062B8}
+.leaflet-container .leaflet-control-attribution{font-size:10px}
+.leaflet-bar a{width:36px;height:36px;line-height:36px}
+.ra-side{display:flex;flex-direction:column;gap:12px}
+.ra-info{font-size:12px;font-weight:700;color:#444;line-height:1.4}
+.ra-card .meta{display:flex;gap:12px;margin-top:4px}
+.ra-card .meta span{font-size:12px;font-weight:800;color:var(--abu);text-transform:uppercase;font-variant-numeric:tabular-nums}
+.ra-card .sel svg{width:13px;height:13px;vertical-align:-2px;margin-right:3px}
+.ra-card .nama.panjang{font-size:15px;line-height:1.2}
+.skel{height:76px;border-radius:var(--radius);background:linear-gradient(90deg,#F1F1F1 0,#E6E6E6 50%,#F1F1F1 100%);background-size:200% 100%;animation:skel 1.2s linear infinite}
+@keyframes skel{to{background-position:-200% 0}}
 .ra-card{width:100%; text-align:left; background:#fff; border:1.5px solid #000; border-radius:var(--radius); padding:14px; min-height:44px; transition:box-shadow .2s, border-color .2s}
 .ra-card:hover{box-shadow:0 2px 0 #000}
 .ra-card[aria-pressed="true"]{border-color:var(--biru); box-shadow:0 0 0 3px var(--biru)}
@@ -310,6 +336,73 @@ body{align-items:center}
   .app-header{padding-top:max(14px, env(safe-area-inset-top))}
   .login-top{padding-top:max(22px, env(safe-area-inset-top))}
 }
+/* =====================================================================
+   9. DESKTOP & TABLET LEBAR: aplikasi layar penuh dengan navigasi samping
+   ===================================================================== */
+@media (min-width:768px){
+  body{padding:0; display:block; background:#fff}
+  .phone{width:100%; height:100vh; height:100dvh; border-radius:0; padding:0; box-shadow:none; background:#fff}
+  .screen-wrap{border-radius:0; flex-direction:row}
+  .statusbar{display:none}
+  .net-bar{top:0}
+  .screens{order:2; flex:1 1 auto; min-width:0}
+
+  /* Navigasi pindah ke kiri, vertikal */
+  .bottom-nav, #navAdmin{
+    order:1; width:112px; flex:0 0 112px; display:flex; flex-direction:column; gap:6px;
+    border-top:0; border-right:1px solid #000; padding:18px 10px;
+  }
+  .nav-btn{min-height:76px; font-size:11px; gap:6px}
+  .nav-btn:hover{background:#F4F4F4; color:#111}
+  .nav-btn[aria-selected="true"]{background:#F4F4F4}
+  .nav-btn[aria-selected="true"]::before{top:14px; bottom:14px; left:-10px; right:auto; width:4px; height:auto}
+  .nav-btn .dot{top:12px; right:22px}
+
+  .app-header{padding:22px 40px 24px}
+  .app-header .brand{font-size:12px}
+  .app-header h1{font-size:32px; margin-top:6px}
+  .acct{top:20px; right:28px; width:48px; height:48px}
+  .content{padding:28px 40px 40px; gap:16px}
+  .content > *{width:100%; max-width:720px; margin-left:auto; margin-right:auto}
+  .content > .map-box{max-width:none}
+
+  /* Layar Peringatan: dua kolom */
+  #peringatanContent{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-content:start; column-gap:20px; row-gap:16px}
+  #peringatanContent > *{max-width:none; margin:0}
+  #peringatanContent > #normalView, #peringatanContent > #alertView{grid-column:1; grid-row:1 / span 3}
+  #peringatanContent > #restCard{grid-column:2}
+  #peringatanContent > #btnDrive{grid-column:2}
+  #peringatanContent > .card:not(#normalView):not(#restCard){grid-column:2}
+  #peringatanContent > #alertActions{grid-column:1 / -1}
+  #peringatanContent{max-width:1040px; margin:0 auto; width:100%}
+
+  /* Layar Rest Area: peta besar + panel daftar */
+  #scr-rest .content{display:grid; grid-template-columns:minmax(0,1fr) 400px; padding:0; gap:0; overflow:hidden}
+  #scr-rest .map-box{margin:0; height:auto; border-bottom:0; border-right:1.5px solid #000; min-height:0}
+  #scr-rest .ra-side{max-width:none; margin:0; overflow-y:auto; padding:24px 24px 32px}
+  .map-legend{bottom:24px}
+
+  /* Layar Eco & SOS: kolom lebih lega */
+  #scr-eco .content > *, #scr-sos .content > *{max-width:640px}
+
+  /* Sheet jadi dialog di tengah */
+  .sheet-back{align-items:center; justify-content:center; padding:24px}
+  .sheet{width:min(520px,100%); max-height:86vh; border-radius:18px; border:2px solid #000}
+  .sheet .grip{display:none}
+  .toast{bottom:32px; left:calc(50% + 56px)}
+
+  /* Login: panel merah besar di kiri, form di kanan */
+  .login{display:grid; grid-template-columns:minmax(0,1fr) minmax(380px,480px); grid-template-rows:1fr auto auto 1fr}
+  .login-top{grid-column:1; grid-row:1 / -1; display:flex; flex-direction:column; justify-content:flex-end; padding:56px}
+  .login-top h1{font-size:clamp(56px,8vw,96px); line-height:.95}
+  .login-top p{font-size:16px; max-width:40ch}
+  .login form{grid-column:2; grid-row:2; padding:0 48px}
+  .login > p{grid-column:2; grid-row:3; margin:18px 48px 0!important}
+}
+@media (min-width:1200px){
+  #scr-rest .content{grid-template-columns:minmax(0,1fr) 440px}
+}
+
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
 }
@@ -372,8 +465,7 @@ body{align-items:center}
             <div class="card ra-mini">
               <div class="card-title">Rest Area Terdekat</div>
               <div class="row">
-                <div><div class="nama">REST AREA KM 72</div><div class="muted up">4,2 km · 5 menit</div></div>
-                <span class="badge hijau">Parkir tersedia</span>
+                <div><div class="nama" id="miniRaNama">Mencari rest area…</div><div class="muted up" id="miniRaJarak"></div></div>
               </div>
             </div>
             <button class="btn btn-merah" data-action="go-rest">Arahkan ke Rest Area</button>
@@ -390,37 +482,18 @@ body{align-items:center}
         </header>
         <div class="content">
           <div class="map-box">
-            <svg viewBox="0 0 390 250" role="img" aria-label="Peta tiruan: posisi kendaraan di jalan tol, Rest Area KM 72 dan KM 88 di depan" id="mapSvg">
-              <rect width="390" height="250" fill="#DCEBFA"/>
-              <path d="M0 40 Q 60 20 120 50 T 230 30 L 230 0 L 0 0Z" fill="#CFE6C8"/>
-              <path d="M260 250 Q 300 190 390 200 L 390 250Z" fill="#CFE6C8"/>
-              <path d="M0 150 Q 40 130 60 160 T 120 250 L 0 250Z" fill="#D7EED1"/>
-              <path d="M300 130 q30 -12 60 4 q20 14 30 8 v40 q-40 10 -90 -10z" fill="#B9D8F2"/>
-              <!-- jalan sekunder -->
-              <path d="M0 110 L 150 130 L 390 120" stroke="#fff" stroke-width="6" fill="none"/>
-              <path d="M120 0 L 160 250" stroke="#fff" stroke-width="5" fill="none"/>
-              <path d="M250 250 L 300 0" stroke="#fff" stroke-width="4" fill="none"/>
-              <!-- jalan tol -->
-              <path id="tolPath" d="M30 240 C 120 200, 140 150, 210 130 S 330 70, 380 40" stroke="#F2A900" stroke-width="16" fill="none" stroke-linecap="round"/>
-              <path d="M30 240 C 120 200, 140 150, 210 130 S 330 70, 380 40" stroke="#FFD25A" stroke-width="10" fill="none" stroke-linecap="round"/>
-              <path d="M30 240 C 120 200, 140 150, 210 130 S 330 70, 380 40" stroke="#fff" stroke-width="1.5" fill="none" stroke-dasharray="6 6"/>
-              <polyline id="routeLine" fill="none" stroke="#0A84E8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 9"/>
-              <text x="40" y="226" font-size="9" font-weight="800" fill="#7A5A00" font-family="Inter">TOL</text>
-              <!-- pin rest area -->
-              <g class="pin" id="pin72" data-ra="72" style="cursor:pointer"></g>
-              <g class="pin" id="pin88" data-ra="88" style="cursor:pointer"></g>
-              <!-- kendaraan -->
-              <g id="vehicle">
-                <circle r="10" fill="#0A84E8" class="pulse" id="vehPulse"/>
-                <circle r="9" fill="#0A84E8" stroke="#fff" stroke-width="3"/>
-                <path d="M-3.5 2.5 L0 -5 L3.5 2.5 L0 0.8Z" fill="#fff"/>
-              </g>
-            </svg>
-            <div class="map-legend" aria-hidden="true"><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#0A84E8"/></svg>Posisi Anda</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#1E7F3B"/></svg>Tersedia</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#D40000"/></svg>Penuh</span></div>
+            <div class="map" id="map" role="region" aria-label="Peta rest area di sekitar Anda"></div>
+            <div class="map-msg" id="mapMsg" role="status" hidden></div>
+            <button class="map-recenter" id="btnRecenter" data-action="recenter" aria-label="Kembali ke posisi saya">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            </button>
+            <div class="map-legend" aria-hidden="true"><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#0A84E8"/></svg>Posisi Anda</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#1E7F3B"/></svg>Rest area</span><span><svg width="14" height="10"><path d="M1 5h12" stroke="#0A84E8" stroke-width="3" stroke-dasharray="2 3" stroke-linecap="round"/></svg>Rute</span></div>
           </div>
-          <div class="muted up" style="margin-top:2px">Rest area di depan · ketuk untuk detail</div>
-          <div id="raList" style="display:flex;flex-direction:column;gap:12px"></div>
-          <button class="btn btn-biru" id="btnNav" data-action="navigate">Arahkan ke KM 72</button>
+          <div class="ra-side">
+            <div class="ra-info" id="raInfo" role="status">Mencari lokasi Anda…</div>
+            <div id="raList" style="display:flex;flex-direction:column;gap:12px"></div>
+            <button class="btn btn-biru" id="btnNav" data-action="navigate" disabled>Arahkan</button>
+          </div>
         </div>
       </section>
 
@@ -590,6 +663,7 @@ body{align-items:center}
 </div>
 
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 "use strict";
 /* =====================================================================
@@ -602,11 +676,15 @@ const CFG = {
   SNOOZE: 10             // menit tunda Level 1 (sekali)
 };
 
-const REST_AREAS = {
-  "72": {km:72, jarak:"4,2 km", waktu:"5 menit", tersedia:true,  badge:"Parkir armada 12 slot",
-         fasilitas:{Toilet:true, "Musala":true, SPBU:true, Warung:true, Bengkel:true}, catatan:"Bengkel siaga 24 jam · area parkir truk terpisah"},
-  "88": {km:88, jarak:"19 km",  waktu:"10 menit", tersedia:false, badge:"Armada penuh",
-         fasilitas:{Toilet:true, "Musala":true, SPBU:true, Warung:true, Bengkel:false}, catatan:"Parkir armada penuh sejak 30 menit terakhir"}
+// Peta sungguhan: OpenStreetMap (ubin peta), Overpass API (data rest area), OSRM (jarak & rute jalan).
+const PETA = {
+  POSISI_CONTOH: {lat:-6.5372, lng:107.7861}, // dipakai bila akses lokasi ditolak / tidak tersedia
+  RADIUS_M: 60000,                             // cari rest area dalam radius 60 km
+  MAKS: 6,                                     // jumlah rest area yang ditampilkan
+  CARI_ULANG_M: 5000,                          // cari ulang bila sudah bergeser > 5 km
+  // Dicoba berurutan; server berikutnya dipakai bila yang sebelumnya gagal / lambat
+  OVERPASS: ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"],
+  OSRM: "https://router.project-osrm.org"
 };
 
 const TIPS = [
@@ -637,7 +715,7 @@ const state = {
   // hasil evaluasi
   level: 0, alasan: "", pemicuL1: null,
   // UI
-  tab: "peringatan", ruteDipilih: "eco", raDipilih: "72", kml: 12.4, tipIdx: 0
+  tab: "peringatan", ruteDipilih: "eco", raDipilih: null, kml: 12.4, tipIdx: 0
 };
 
 /* =====================================================================
@@ -815,6 +893,10 @@ function pindahTab(tab) {
   $$(".screen").forEach(s => s.classList.toggle("active", s.id === "scr-" + tab));
   document.documentElement.style.setProperty("--tab-warna", WARNA_TAB[tab]);
   const c = $("#scr-" + tab + " .content"); if (c) c.scrollTop = 0;
+  if (tab === "rest" && peta.map) setTimeout(() => {
+    peta.map.invalidateSize();
+    if (peta.rute) peta.map.fitBounds(peta.rute.getBounds(), { padding: [48, 48], maxZoom: 15 });
+  }, 60);
 }
 $$(".nav-btn").forEach(b => {
   b.addEventListener("click", () => { pindahTab(b.dataset.tab); if (b.dataset.tab.startsWith("adm")) renderAdmin(); });
@@ -937,72 +1019,267 @@ function renderPeringatan() {
 }
 
 /* =====================================================================
-   J. RENDER LAYAR 2 – REST AREA (peta SVG tiruan)
+   J. RENDER LAYAR 2 – REST AREA (peta sungguhan: Leaflet + OpenStreetMap)
    ===================================================================== */
-// Kurva jalan tol (dua segmen Bezier kubik, sama dengan path SVG)
-const SEG1 = [[30,240],[120,200],[140,150],[210,130]];
-const SEG2 = [[210,130],[280,110],[330,70],[380,40]];
-function bez(p, t) {
-  const u = 1 - t;
-  return [0,1].map(k => u*u*u*p[0][k] + 3*u*u*t*p[1][k] + 3*u*t*t*p[2][k] + t*t*t*p[3][k]);
-}
-const POS_KENDARAAN = bez(SEG1, .25);
-const POS_RA = {"72": bez(SEG1, 1), "88": bez(SEG2, .6)};
+const ra = {
+  posisi: null,        // {lat, lng} posisi pengemudi
+  asli: false,         // true = dari GPS, false = lokasi contoh
+  daftar: [],          // rest area terdekat (sudah diurutkan)
+  status: "idle",      // idle | lokasi | memuat | siap | kosong | gagal
+  titikCari: null,     // posisi saat terakhir mencari
+  watchId: null,
+  ruteReq: 0
+};
+const peta = { map: null, saya: null, akurasi: null, rute: null, pin: new Map(), sudahFokus: false };
 
-function gambarPeta() {
-  const [vx, vy] = POS_KENDARAAN;
-  $("#vehicle").setAttribute("transform", `translate(${vx},${vy}) rotate(-60)`);
-  for (const id of ["72","88"]) {
-    const [x, y] = POS_RA[id]; const ra = REST_AREAS[id];
-    const g = $("#pin" + id);
-    const warna = ra.tersedia ? "#1E7F3B" : "#D40000";
-    g.innerHTML = `
-      <g transform="translate(${x},${y})">
-        <circle r="5" fill="#000" opacity=".2" cy="2"/>
-        <path d="M0 0 C -10 -12 -14 -18 -14 -26 A14 14 0 1 1 14 -26 C 14 -18 10 -12 0 0Z" fill="${warna}" stroke="#fff" stroke-width="2.5"/>
-        <text y="-21" text-anchor="middle" font-family="Archivo Black" font-size="13" fill="#fff">P</text>
-        <g transform="translate(${id === "72" ? -64 : -30},-62)">
-          <rect width="${id === "72" ? 60 : 60}" height="20" rx="6" fill="#fff" stroke="#000" stroke-width="1.2"/>
-          <text x="30" y="14" text-anchor="middle" font-family="Inter" font-weight="800" font-size="10.5" fill="#000">KM ${id}</text>
-        </g>
-      </g>`;
-    g.setAttribute("role", "button");
-    g.setAttribute("aria-label", `Rest Area KM ${id}`);
+const IKON_CEK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg>`;
+
+function jarakLurus(a, b) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat/2) ** 2 + Math.cos(a.lat*rad) * Math.cos(b.lat*rad) * Math.sin(dLng/2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtJarak = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : m < 100000 ? `${koma(m / 1000)} km` : `${Math.round(m / 1000)} km`;
+const fmtWaktu = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} menit` : `${Math.floor(m/60)} j ${pad(m%60)} m`; };
+const raById = id => ra.daftar.find(r => r.id === id) || null;
+const raDipilih = () => raById(state.raDipilih);
+// Label pendek: "KM 72A" bila nama memuat nomor KM, selain itu nama lengkap
+function labelPendek(r) {
+  const m = /KM\s*\.?\s*(\d+\s*[A-Z]?)\b/i.exec(r.nama);
+  return m ? `KM ${m[1].replace(/\s+/g, "").toUpperCase()}` : r.nama;
+}
+
+function ikonPin(dipilih) {
+  const w = dipilih ? 38 : 30, h = dipilih ? 48 : 38;
+  return L.divIcon({
+    className: "ra-pin" + (dipilih ? " on" : ""), iconSize: [w, h], iconAnchor: [w/2, h], tooltipAnchor: [0, -h + 4],
+    html: `<svg viewBox="0 0 30 38" aria-hidden="true"><path d="M15 37C9 29 1 22 1 14a14 14 0 0 1 28 0c0 8-8 15-14 23Z" fill="#1E7F3B" stroke="${dipilih ? "#000" : "#fff"}" stroke-width="2.2"/><text x="15" y="19.5" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="13" fill="#fff">P</text></svg>`
+  });
+}
+
+function pesanPeta(teks) {
+  const el = $("#mapMsg");
+  if (!peta.map && !teks && !window.L) return;   // pesan "peta gagal dimuat" tetap tampil
+  el.hidden = !teks; el.textContent = teks || "";
+  clearTimeout(pesanPeta.t);
+  if (teks && peta.map) pesanPeta.t = setTimeout(() => { el.hidden = true; }, 7000);
+}
+
+function initPeta() {
+  if (peta.map) return true;
+  if (!window.L) { pesanPeta("Peta gagal dimuat. Periksa koneksi internet lalu muat ulang halaman."); return false; }
+  peta.map = L.map("map", { zoomControl: true, attributionControl: true, keyboard: true })
+    .setView([PETA.POSISI_CONTOH.lat, PETA.POSISI_CONTOH.lng], 11);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+  }).addTo(peta.map);
+  peta.map.zoomControl.setPosition("bottomleft");
+  window.addEventListener("resize", () => peta.map && peta.map.invalidateSize());
+  return true;
+}
+
+// Mulai melacak lokasi (dipanggil saat pengemudi masuk)
+function mulaiLokasi() {
+  initPeta();   // bila peta gagal dimuat, daftar rest area tetap berjalan
+  if (ra.watchId !== null) return;
+  if (!ra.posisi) { ra.status = "lokasi"; renderRestArea(); }
+  const pakaiContoh = alasan => {
+    if (ra.posisi) return;
+    setPosisi(PETA.POSISI_CONTOH, false);
+    pesanPeta(alasan);
+  };
+  if (!navigator.geolocation) return pakaiContoh("Perangkat tidak mendukung GPS. Peta memakai lokasi contoh.");
+  const cadangan = setTimeout(() => pakaiContoh("Lokasi belum didapat. Peta memakai lokasi contoh sementara."), 12000);
+  ra.watchId = navigator.geolocation.watchPosition(
+    p => { clearTimeout(cadangan); pesanPeta(""); setPosisi({lat:p.coords.latitude, lng:p.coords.longitude, akurasi:p.coords.accuracy}, true); },
+    err => {
+      clearTimeout(cadangan);
+      if (err.code === 1) { navigator.geolocation.clearWatch(ra.watchId); ra.watchId = null; }
+      pakaiContoh(err.code === 1
+        ? "Akses lokasi ditolak. Izinkan lokasi di browser agar posisi akurat."
+        : "Lokasi belum didapat. Memakai lokasi contoh dulu.");
+    },
+    { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+}
+function hentikanLokasi() {
+  if (ra.watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(ra.watchId);
+  ra.watchId = null;
+}
+
+function setPosisi(pos, asli) {
+  const pertamaAsli = asli && !ra.asli;
+  ra.posisi = pos; ra.asli = asli;
+  const ll = [pos.lat, pos.lng];
+  if (!peta.map) {
+    if (!ra.titikCari || pertamaAsli || jarakLurus(ra.titikCari, pos) > PETA.CARI_ULANG_M) cariRestArea(); else renderRestArea();
+    return;
+  }
+  if (!peta.saya) {
+    peta.saya = L.marker(ll, { icon: L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: '<div class="me-dot"><b></b><i></i></div>' }),
+      keyboard: false, interactive: false, zIndexOffset: 1000 }).addTo(peta.map);
+  } else peta.saya.setLatLng(ll);
+  if (asli && pos.akurasi) {
+    if (!peta.akurasi) peta.akurasi = L.circle(ll, { radius: pos.akurasi, color: "#0A84E8", weight: 1, fillOpacity: .08, interactive: false }).addTo(peta.map);
+    else peta.akurasi.setLatLng(ll).setRadius(pos.akurasi);
+  }
+  if (!peta.sudahFokus || pertamaAsli) { peta.map.setView(ll, 12); peta.sudahFokus = true; }
+  if (!ra.titikCari || pertamaAsli || jarakLurus(ra.titikCari, pos) > PETA.CARI_ULANG_M) cariRestArea();
+  else renderRestArea();
+}
+
+async function ambilJson(url, opsi = {}, batasMs = 20000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), batasMs);
+  try {
+    const r = await fetch(url, { ...opsi, signal: ctl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+// Ambil rest area sungguhan dari OpenStreetMap lewat Overpass API
+async function cariRestArea() {
+  if (!ra.posisi) return;
+  const p = ra.posisi; ra.titikCari = { lat: p.lat, lng: p.lng };
+  ra.status = "memuat"; renderRestArea();
+  const q = `[out:json][timeout:25];(nwr["highway"="rest_area"](around:${PETA.RADIUS_M},${p.lat},${p.lng});nwr["highway"="services"](around:${PETA.RADIUS_M},${p.lat},${p.lng}););out center tags 80;`;
+  let data = null;
+  for (const url of PETA.OVERPASS) {
+    try { data = await ambilJson(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, 20000); break; }
+    catch (e) { data = null; }
+  }
+  if (!data) { ra.status = "gagal"; ra.daftar = []; renderRestArea(); return; }
+
+  const terlihat = new Set();
+  let daftar = data.elements.map(el => {
+    const lat = el.lat ?? el.center?.lat, lng = el.lon ?? el.center?.lon;
+    if (lat == null || lng == null) return null;
+    const tags = el.tags || {};
+    return { id: `${el.type}/${el.id}`, nama: tags.name || tags["name:id"] || (tags.highway === "services" ? "Area layanan" : "Rest area"),
+             jenis: tags.highway, lat, lng, tags, lurus: jarakLurus(p, { lat, lng }), jalan: null, durasi: null };
+  }).filter(r => r && !terlihat.has(r.nama + Math.round(r.lat * 500) + Math.round(r.lng * 500)) && terlihat.add(r.nama + Math.round(r.lat * 500) + Math.round(r.lng * 500)));
+  daftar.sort((a, b) => a.lurus - b.lurus);
+  daftar = daftar.slice(0, PETA.MAKS);
+
+  // Jarak & waktu tempuh lewat jalan (OSRM). Bila gagal, pakai jarak garis lurus.
+  if (daftar.length) {
+    try {
+      const coords = [[p.lng, p.lat], ...daftar.map(r => [r.lng, r.lat])].map(c => c.map(n => n.toFixed(6)).join(",")).join(";");
+      const t = await ambilJson(`${PETA.OSRM}/table/v1/driving/${coords}?sources=0&annotations=distance,duration`, {}, 15000);
+      daftar.forEach((r, i) => { r.jalan = t.distances?.[0]?.[i + 1] ?? null; r.durasi = t.durations?.[0]?.[i + 1] ?? null; });
+      daftar.sort((a, b) => (a.jalan ?? a.lurus * 1.3) - (b.jalan ?? b.lurus * 1.3));
+    } catch (e) { /* tetap pakai jarak garis lurus */ }
+  }
+
+  ra.daftar = daftar;
+  ra.status = daftar.length ? "siap" : "kosong";
+  if (!raDipilih()) state.raDipilih = daftar[0]?.id || null;
+  gambarPin();
+  renderRestArea();
+  ruteKeTujuan(true);
+}
+
+function gambarPin() {
+  if (!peta.map) return;
+  peta.pin.forEach(m => m.remove()); peta.pin.clear();
+  for (const r of ra.daftar) {
+    const on = r.id === state.raDipilih;
+    const m = L.marker([r.lat, r.lng], { icon: ikonPin(on), title: r.nama, alt: r.nama, riseOnHover: true, zIndexOffset: on ? 500 : 0 })
+      .addTo(peta.map)
+      .bindTooltip(labelPendek(r), { permanent: on, direction: "top", className: "ra-label", offset: [0, 0] })
+      .on("click", () => bukaDetailRA(r.id));
+    peta.pin.set(r.id, m);
   }
 }
-function garisRute() {
-  const pts = [];
-  for (let t = .25; t <= 1.0001; t += .05) pts.push(bez(SEG1, t));
-  if (state.raDipilih === "88") for (let t = .05; t <= .6001; t += .05) pts.push(bez(SEG2, t));
-  $("#routeLine").setAttribute("points", pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" "));
-  for (const id of ["72","88"]) $("#pin" + id).style.opacity = state.raDipilih === id ? 1 : .75;
+
+async function ruteKeTujuan(sesuaikan = false) {
+  if (!peta.map) return;
+  const r = raDipilih(); const p = ra.posisi;
+  if (peta.rute) { peta.rute.remove(); peta.rute = null; }
+  if (!r || !p) return;
+  const req = ++ra.ruteReq;
+  let titik = [[p.lat, p.lng], [r.lat, r.lng]];
+  try {
+    const d = await ambilJson(`${PETA.OSRM}/route/v1/driving/${p.lng.toFixed(6)},${p.lat.toFixed(6)};${r.lng.toFixed(6)},${r.lat.toFixed(6)}?overview=full&geometries=geojson`, {}, 15000);
+    const g = d.routes?.[0]?.geometry?.coordinates;
+    if (g && g.length) titik = g.map(([lng, lat]) => [lat, lng]);
+  } catch (e) { /* garis lurus sebagai cadangan */ }
+  if (req !== ra.ruteReq) return;   // sudah ada permintaan rute yang lebih baru
+  if (peta.rute) peta.rute.remove();
+  peta.rute = L.polyline(titik, { color: "#0A84E8", weight: 6, opacity: .9, dashArray: "2 10", lineCap: "round", interactive: false }).addTo(peta.map);
+  if (sesuaikan) peta.map.fitBounds(peta.rute.getBounds(), { padding: [48, 48], maxZoom: 15 });
+}
+
+function pilihRA(id, sesuaikan = true) {
+  if (!raById(id)) return;
+  state.raDipilih = id;
+  gambarPin(); renderRestArea(); ruteKeTujuan(sesuaikan);
 }
 
 function renderRestArea() {
-  $("#raList").innerHTML = Object.entries(REST_AREAS).map(([id, ra]) => `
-    <button class="ra-card" data-action="ra-detail" data-ra="${id}" aria-pressed="${state.raDipilih === id}" aria-label="Rest Area KM ${id}, ${ra.jarak}, ${ra.waktu}, ${ra.badge}. Ketuk untuk detail fasilitas.">
-      <div class="row">
-        <div><div class="nama">REST AREA KM ${id}</div><div class="muted up">${ra.jarak} · ${ra.waktu}</div></div>
-        <span class="badge ${ra.tersedia ? "hijau" : "merah"}">${ra.badge}</span>
-      </div>
-      <div class="sel">✓ Dipilih sebagai tujuan</div>
-    </button>`).join("");
-  $("#btnNav").textContent = `Arahkan ke KM ${state.raDipilih}`;
-  garisRute();
+  const info = $("#raInfo"), list = $("#raList"), btn = $("#btnNav");
+  const sumber = ra.asli ? "Posisi Anda dari GPS." : ra.posisi ? "Memakai lokasi contoh, bukan posisi Anda. Ketuk tombol posisi di peta untuk mencoba GPS lagi." : "";
+  const r = raDipilih();
+
+  if (ra.status === "idle" || ra.status === "lokasi") {
+    info.textContent = "Mencari lokasi Anda…";
+    list.innerHTML = `<div class="skel"></div><div class="skel"></div>`;
+  } else if (ra.status === "memuat") {
+    info.textContent = `${sumber} Mencari rest area terdekat…`.trim();
+    list.innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`;
+  } else if (ra.status === "gagal") {
+    info.textContent = sumber;
+    list.innerHTML = `<div class="empty">Data rest area gagal dimuat. Periksa koneksi lalu coba lagi.<div style="margin-top:12px"><button class="btn btn-abu" data-action="ra-reload">Coba lagi</button></div></div>`;
+  } else if (ra.status === "kosong") {
+    info.textContent = sumber;
+    list.innerHTML = `<div class="empty">Tidak ada rest area tercatat dalam radius ${PETA.RADIUS_M / 1000} km dari posisi ini.</div>`;
+  } else {
+    info.textContent = `${sumber} Ketuk rest area untuk detail.`.trim();
+    list.innerHTML = ra.daftar.map(x => {
+      const on = x.id === state.raDipilih;
+      const jarak = x.jalan != null ? fmtJarak(x.jalan) : `± ${fmtJarak(x.lurus)}`;
+      const waktu = x.durasi != null ? fmtWaktu(x.durasi) : "garis lurus";
+      return `
+      <button class="ra-card" data-action="ra-detail" data-ra="${esc(x.id)}" aria-pressed="${on}" aria-label="${esc(x.nama)}, ${jarak}, ${waktu}. Ketuk untuk detail.">
+        <div class="row">
+          <div style="min-width:0"><div class="nama${x.nama.length > 22 ? " panjang" : ""}">${esc(x.nama)}</div>
+            <div class="meta"><span>${jarak}</span><span>${waktu}</span></div></div>
+          <span class="badge ${x.jenis === "services" ? "biru" : "hijau"}">${x.jenis === "services" ? "Area layanan" : "Rest area"}</span>
+        </div>
+        <div class="sel">${IKON_CEK}Dipilih sebagai tujuan</div>
+      </button>`;
+    }).join("");
+  }
+  btn.disabled = !r;
+  btn.textContent = r ? `Arahkan ke ${labelPendek(r)}` : "Arahkan";
+
+  // Kartu "Rest Area Terdekat" di layar Peringatan
+  const t = ra.daftar[0];
+  $("#miniRaNama").textContent = t ? t.nama : ra.status === "gagal" || ra.status === "kosong" ? "Rest area belum ditemukan" : "Mencari rest area…";
+  $("#miniRaJarak").textContent = t ? (t.jalan != null ? `${fmtJarak(t.jalan)}, ${fmtWaktu(t.durasi)}` : `± ${fmtJarak(t.lurus)}`) : "";
 }
 
+const NAMA_FASILITAS = { toilets: "Toilet", drinking_water: "Air minum", shower: "Kamar mandi", fuel: "SPBU", restaurant: "Rumah makan",
+  food: "Makanan", cafe: "Kafe", atm: "ATM", internet_access: "Internet", charging_station: "Pengisian kendaraan listrik", place_of_worship: "Musala" };
+
 function bukaDetailRA(id) {
-  const ra = REST_AREAS[id];
-  const fas = Object.entries(ra.fasilitas).map(([n, ada]) => `<li><span>${n}</span><span class="${ada ? "ok" : "no"}">${ada ? "✓ Tersedia" : "✕ Tidak ada"}</span></li>`).join("");
+  const r = raById(id); if (!r) return;
+  const fas = Object.entries(NAMA_FASILITAS).filter(([k]) => r.tags[k] != null).map(([k, n]) => {
+    const ada = !/^(no|none)$/i.test(r.tags[k]);
+    return `<li><span>${n}</span><span class="${ada ? "ok" : "no"}">${ada ? "Tersedia" : "Tidak ada"}</span></li>`;
+  }).join("");
+  const jarak = r.jalan != null ? `${fmtJarak(r.jalan)} lewat jalan` : `± ${fmtJarak(r.lurus)} garis lurus`;
+  const tujuan = `https://www.google.com/maps/dir/?api=1&destination=${r.lat.toFixed(6)},${r.lng.toFixed(6)}&travelmode=driving`;
   bukaSheet(`
-    <h3 id="sheetTitle">Rest Area KM ${id}</h3>
-    <div class="row" style="margin-bottom:4px"><span class="muted up">${ra.jarak} · ${ra.waktu}</span><span class="badge ${ra.tersedia ? "hijau" : "merah"}">${ra.badge}</span></div>
-    <p class="muted" style="margin:4px 0 0">${ra.catatan}</p>
+    <h3 id="sheetTitle">${esc(r.nama)}</h3>
+    <div class="row" style="margin-bottom:4px;justify-content:flex-start;gap:12px"><span class="muted up">${jarak}</span>${r.durasi != null ? `<span class="muted up">${fmtWaktu(r.durasi)}</span>` : ""}</div>
+    ${r.tags.operator ? `<p class="muted" style="margin:4px 0 0">Pengelola: ${esc(r.tags.operator)}</p>` : ""}
+    ${r.tags.opening_hours ? `<p class="muted" style="margin:4px 0 0">Jam buka: ${esc(r.tags.opening_hours)}</p>` : ""}
     <div class="stack">
       <div class="card-title" style="margin:0">Fasilitas</div>
-      <ul class="fac-list">${fas}</ul>
-      ${ra.tersedia ? "" : `<div class="status-line"><span>⚠</span>Parkir armada penuh. Pertimbangkan Rest Area KM 72.</div>`}
-      <button class="btn btn-biru" style="min-height:54px;font-size:16px" data-action="pilih-ra" data-ra="${id}">Pilih sebagai tujuan</button>
+      ${fas ? `<ul class="fac-list">${fas}</ul>` : `<p class="muted" style="margin:0">Fasilitas belum tercatat di OpenStreetMap.</p>`}
+      ${r.id === state.raDipilih ? "" : `<button class="btn btn-biru" style="min-height:54px;font-size:16px" data-action="pilih-ra" data-ra="${esc(r.id)}">Pilih sebagai tujuan</button>`}
+      <a class="btn btn-abu" href="${tujuan}" target="_blank" rel="noopener">Buka di Google Maps</a>
       <button class="btn btn-abu" data-action="close">Tutup</button>
     </div>`);
 }
@@ -1132,16 +1409,28 @@ function bukaJadwal() {
    M. DELEGASI AKSI DI DALAM PONSEL
    ===================================================================== */
 $("#phone").addEventListener("click", e => {
-  const pin = e.target.closest(".pin");
-  if (pin) { bukaDetailRA(pin.dataset.ra); return; }
   const el = e.target.closest("[data-action]"); if (!el) return;
   const a = el.dataset.action;
-  if (a === "go-rest") { state.raDipilih = "72"; renderRestArea(); pindahTab("rest"); toast("Rest Area KM 72 dipilih sebagai tujuan"); }
+  if (a === "go-rest") {
+    pindahTab("rest");
+    const t = ra.daftar[0];
+    if (t) { pilihRA(t.id); toast(`${t.nama} dipilih sebagai tujuan`); }
+    else toast("Masih mencari rest area terdekat…");
+  }
   else if (a === "snooze") tunda();
   else if (a === "drive") toggleMengemudi();
   else if (a === "ra-detail") bukaDetailRA(el.dataset.ra);
-  else if (a === "pilih-ra") { state.raDipilih = el.dataset.ra; renderRestArea(); tutupSheet(); toast(`Rest Area KM ${el.dataset.ra} dipilih sebagai tujuan`); }
-  else if (a === "navigate") { toast(`Navigasi dimulai ke Rest Area KM ${state.raDipilih}`); log(`Navigasi dimulai ke Rest Area KM ${state.raDipilih}`); }
+  else if (a === "pilih-ra") { pilihRA(el.dataset.ra); tutupSheet(); const r = raDipilih(); if (r) toast(`${r.nama} dipilih sebagai tujuan`); }
+  else if (a === "ra-reload") cariRestArea();
+  else if (a === "recenter") {
+    if (peta.map && ra.posisi) peta.map.setView([ra.posisi.lat, ra.posisi.lng], Math.max(peta.map.getZoom(), 13));
+    if (!ra.asli) { hentikanLokasi(); mulaiLokasi(); }
+  }
+  else if (a === "navigate") {
+    const r = raDipilih(); if (!r) return;
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${r.lat.toFixed(6)},${r.lng.toFixed(6)}&travelmode=driving`, "_blank", "noopener");
+    toast(`Navigasi dibuka ke ${r.nama}`); log(`Navigasi dimulai ke ${r.nama}`);
+  }
   else if (a === "svc") bukaLayanan(el.dataset.svc);
   else if (a === "schedule") bukaJadwal();
   else if (a === "sos-cancel") { tutupSheet(); toast("SOS dibatalkan"); log("SOS dibatalkan oleh pengemudi"); batalkanSOS(); }
@@ -1259,6 +1548,7 @@ async function masuk(user, pulihkan = false) {
     resetSemua();
     $("#navDriver").hidden = false; $("#navAdmin").hidden = true;
     pindahTab("peringatan");
+    mulaiLokasi();
     await pulihkanPerjalanan();
     if (!pulihkan) { log("Masuk ke aplikasi sebagai pengemudi"); toast(`Selamat datang, ${user.nama}`); }
     kirimTrip(true);
@@ -1284,6 +1574,7 @@ async function keluar() {
 function akhiriSesi() {
   tutupSheet();
   sesi = null; token = null; sosAktif = null; feed = null;
+  hentikanLokasi();
   clearInterval(sosPollT); clearTimeout(pollAdminT);
   antreEvent = []; simpanAntre();
   try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
@@ -1676,7 +1967,6 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) kirim
 window.addEventListener("pagehide", () => kirimTrip(true, true));
 setInterval(() => { const d = new Date(); $("#sbTime").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }, 1000);
 
-gambarPeta();
 renderRestArea();
 renderEco();
 renderKml();
